@@ -1,6 +1,6 @@
 # Requisitos: situação final
 
-Atualizado na Sprint 09. A numeração é a da Sprint 01. As regras de negócio (RN01 a RN29) estão em [`regras-de-negocio.md`](regras-de-negocio.md).
+Atualizado na Sprint 10. A numeração é a da Sprint 01. As regras de negócio (RN01 a RN29) estão em [`regras-de-negocio.md`](regras-de-negocio.md).
 
 ## Requisitos funcionais
 
@@ -48,5 +48,5 @@ Resumo: 22 implementados, 3 adaptados (RF03, RF09, RF14) e 1 retirado (RF11), to
 | RNF09 | Tratamento adequado de erros | Atendido | mensagens em português com rótulo do campo; sem 500 na sondagem (139 casos) |
 | RNF10 | Registro para auditoria | Atendido | `auditoria` e `movimentacoes_estoque` |
 | RNF11 | Manutenção e evolução | Atendido | migrações Alembic, testes automatizados, documentação gerada do código |
-| RNF12 | Versionamento com Git | Parcial | repositório no GitHub; commits das Sprints 06 a 09 ainda por fazer e autoria concentrada |
+| RNF12 | Versionamento com Git | Parcial | repositório no GitHub; commits por funcionalidade feitos até a Sprint 10 (ainda locais, falta o `git push`); autoria concentrada em uma conta |
 | RNF13, RNF15 | Tempo de resposta e volumes variados | Atendido | benchmark com throughput e latência p95 (`docs/benchmark.md`) |
