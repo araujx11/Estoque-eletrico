@@ -21,7 +21,7 @@ O achado 2 ficou **mitigado** pela correção do 1. Os demais continuam sem corr
 | 6 | A fila é em memória e não limitada: sem *back-pressure* e perdida em queda do processo (mitigado só por `reenfileirar_pendentes`) | Informativa | análise |
 | 7 | A chave de prioridade da fila é calculada **ao enfileirar** e não muda se a obra mudar de prioridade/“parada” depois; o diagnóstico usa os dados **atuais** da obra | Média | análise (`prioridade.py`/`diagnostico_service.py`) |
 | 8 | ✅ **CORRIGIDO.** Quantidades de estoque eram `Float`: somas longas acumulavam erro de arredondamento (0,1 somado 10 mil vezes dava 1000,0000000001588) | Média | `tests/test_decimal.py` |
-| 9 | “Por dia” nos relatórios e no dashboard agrupa por dia **UTC**; em Recife (UTC−3) pedidos feitos à noite caem no dia seguinte | Baixa | análise |
+| 9 | ✅ **CORRIGIDO na Sprint 09** (RN29). “Por dia” nos relatórios e no dashboard, os filtros de data e os horários dos CSVs usavam o dia **UTC**; em Recife (UTC−3) pedidos feitos à noite caíam no dia seguinte | Baixa | `tests/test_fuso.py` |
 | 10 | `PUT /materiais/{id}` ainda aceita mudar `quantidade_estoque` (vira `AJUSTE` com motivo genérico), contornando o “motivo obrigatório” | Baixa | `test_edicao_de_quantidade_vira_ajuste` |
 | 11 | ✅ **CORRIGIDO.** Remover material apagava o histórico de movimentações dele; remover obra com histórico apagava as requisições (as saídas ficavam, sem vínculo) | Média | `tests/test_exclusao_logica.py` |
 | 12 | ✅ **CORRIGIDO.** Falhas de login eram auditadas **sem autenticação**: quem insistisse gerava linhas sem limite (crescimento de tabela / ruído), e não havia *rate limit* | Média | `tests/test_login_limite.py` |
@@ -210,7 +210,7 @@ relatórios, auditoria, CSV).
   máquina estava muito ruidosa (a linha sequencial também oscilou de 5,2 s a 7,6 s). Por isso fiz um **A/B intercalado** (código antigo e novo alternados,
   3 pares, baixa contenção): vazão com 4 workers antiga 114/115/101 req/s contra nova 81/95/113; razão 4 workers / sequencial 2,8/2,8/2,7 contra 2,7/2,4/2,6. No pior par a razão caiu 14 % (2,75 → 2,36) e nos outros dois 4 %; no par 1 a vazão absoluta nova foi 29 % menor, mas a linha sequencial do mesmo par também caiu 26 %. Sem tendência consistente, **não há evidência clara de custo do `Decimal`**, mas com 3 pares e esse ruído não dá para afirmar que o custo é zero.
 
-## 9. Dia em UTC nos relatórios (baixa)
+## 9. Dia em UTC nos relatórios (baixa) — corrigido na Sprint 09 (RN29)
 Os timestamps são UTC naive, e os agrupamentos “por dia/semana” também. Para a equipe de Recife, um pedido às 22h local aparece
 no dia seguinte. **Correção proposta:** agrupar em SQL por
 `date_trunc('day', criado_em AT TIME ZONE 'UTC' AT TIME ZONE 'America/Recife')`.
@@ -314,3 +314,53 @@ e traziam o valor enviado em `input` (uma senha curta digitada voltava em texto 
 **Correção aplicada (Sprint 05).** `app/core/erros.py` registra tratadores que devolvem `{"detail": [{"loc", "campo", "msg", "type"}]}`, com o rótulo do campo
 («Quantidade em estoque») e a mensagem em português («deve ser maior ou igual a 0»), sem `input` nem `ctx`; traduz também 401/404/405. O frontend usa o
 `campo` quando existe. Os `detail` já escritos em português pelas rotas não mudam. 34 testes em `tests/test_mensagens_erro.py`.
+
+## Revisão das regras de negócio (Sprint 08) — achados 18 a 22
+
+Sondagem das regras contra o sistema em execução. Todos foram **corrigidos** na mesma Sprint, com testes em `tests/test_regras_sprint8.py`.
+
+| # | Achado (comportamento antes) | Severidade | Correção |
+|---|---|---|---|
+| 18 | Dois materiais com o mesmo nome em caixa diferente («cabo 10mm2» e «Cabo 10mm2») ou com espaços nas pontas eram aceitos; o banco de desenvolvimento já tinha «fio de cobre» e «Fio de cobre» | Média | RN24 |
+| 19 | Unidades em inteiros aceitavam fração: entrada de 0,5 un, material criado com 2,5 un, pedido de 0,5 un e ajuste de −0,5 un retornavam 200, 201 ou 202 | Média | RN25 |
+| 20 | `PUT /materiais/{id}` trocava a unidade de um material com histórico (m para un), mudando o sentido dos registros antigos | Média | RN26 |
+| 21 | Duas obras com o mesmo nome e a mesma cidade eram aceitas | Baixa | RN27 |
+| 22 | A data de início da obra (sem hora) era exibida um dia antes na tela, por conversão de fuso (01/09 aparecia como 31/08) | Baixa | A tela mostra só a parte da data |
+
+Os achados anteriores que seguem abertos: **6** (fila em memória, mitigado), **10** e **17**. O achado **9** (dia em UTC) foi corrigido na Sprint 09.
+
+## Testes completos (Sprint 09) — achados 23 a 25 e correção do achado 9
+
+Sondagem de 139 casos contra a API, 72 casos de navegador e funcionais e 7 de robustez. Todos corrigidos na mesma Sprint, com testes em `tests/test_validacao_ampla.py` e `tests/test_fuso.py`.
+
+| # | Achado (comportamento antes) | Severidade | Correção |
+|---|---|---|---|
+| 23 | Mensagens de validação com o nome técnico do campo: «Q: é obrigatório», «Acao», «Usuario id», «Categoria id», «Data inicio», «Requisicao id», «Parada por falta material», «Limite» (18 campos sem rótulo, 14 mensagens distintas na sondagem) | Média | rótulos em `app/core/erros.py` + teste que cobre todos os campos |
+| 24 | O título da aba do navegador era «ElectroStock» em todas as telas | Baixa | `document.title` acompanha a tela (`frontend/js/app.js`) |
+| 25 | Mensagem de senha longa: «Senha: A senha pode ter no máximo 72 bytes» (maiúscula e repetição) | Baixa | «Senha: deve ter no máximo 72 bytes» |
+
+Falsos alarmes da sondagem (não são defeitos): cabeçalho `Bearer ` vazio é recusado pelo próprio cliente HTTP; `ordenar` e `de` são ignorados em relatórios que não têm esse filtro.
+
+## Versão Release Candidate (Sprint 10) — achados 26 a 28
+
+Verificação final: 500 testes, 72 casos de navegador, sondagem de 139 casos, conferência do esquema do banco e revisão visual de todas as telas. Todos corrigidos na mesma Sprint.
+
+| # | Achado (comportamento antes) | Severidade | Correção |
+|---|---|---|---|
+| 26 | `python -m scripts.seed_demo` terminava com `UnicodeEncodeError` no console do Windows (emoji no `print` final, codificação cp1252), **depois** de gravar os dados | Média | `stdout` e `stderr` passam a UTF-8 em `scripts/seed_demo.py` |
+| 27 | Tabelas de **Obras** (botões «Requisições», «Andamento», «Desativar») e do **Diagnóstico** (coluna «Situação») cortadas à direita em telas de 1366 px; rótulo do Top 5 do Dashboard cortado à esquerda | Baixa | células de ação e de situação quebram linha (`td.quebra`, `td.acoes` em `style.css`); rótulo do gráfico abreviado com reticências (nome completo no tooltip) |
+| 28 | A demonstração não tinha categorias nem cliente/responsável/início das obras, então RF06 e RF10 apareciam vazios na apresentação | Baixa | `scripts/seed_demo.py` cria 6 categorias e preenche os dados das obras |
+
+Também ajustados os roteiros `tests_interface/ui_funcional.py`, que dependiam de um banco com mais de um material (FUN-REQ-01) e clicavam no primeiro atalho «Devolver» da obra em vez do material do teste (FUN-DEV-01). Não eram defeitos do sistema.
+
+**Seguem abertos nesta versão** (nenhum impede os fluxos principais; os da fila mexem na lógica crítica e só serão alterados com aprovação):
+
+| # | O que é | Plano para a versão final |
+|---|---|---|
+| 4 | janela entre o `commit` e a entrada na fila (pedido pendente sem dono até a próxima partida) | *scanner* periódico que reenfileira pendentes antigos (outbox) |
+| 5 | `N_WORKERS` acima do pool de conexões (30) não ajuda | manter `N_WORKERS` ≤ 8 (já documentado) |
+| 6 | fila em memória e sem limite | fila externa (Redis ou RabbitMQ) |
+| 7 | a chave de prioridade é fixada ao enfileirar e não acompanha mudança da obra | reconstruir a fila ou reavaliar ao retirar o item |
+| 10 | `PUT /materiais/{id}` aceita alterar `quantidade_estoque` (vira `AJUSTE` com motivo genérico) | recusar no `PUT` e exigir `/movimentacoes/ajuste` |
+| 17 | fila com vários processos: prioridade estrita só dentro de cada processo, reivindicação sem renovação | fila externa (junto com o 6) |
+| 13 | custo do livro-razão no throughput (informativo) | fundir débito e registro num só comando SQL |

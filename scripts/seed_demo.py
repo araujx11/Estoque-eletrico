@@ -27,7 +27,7 @@ from sqlalchemy.engine import make_url
 from app.core.database import AsyncSessionLocal, Base, DATABASE_URL, engine, init_models
 from app.core.security import hash_senha
 from app.models import (
-    LogAuditoria, Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusRequisicao as S,
+    Categoria, LogAuditoria, Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusRequisicao as S,
     TipoMovimentacao, Usuario,
 )
 
@@ -66,6 +66,20 @@ OBRAS = [
     ("Residencial Jaboatão Park", "Jaboatão", 3, 45, False, 20, "Eletrodutos da fundação concluídos"),
     ("Galpão Logístico Olinda", "Olinda", 2, 10, True, 70, "Obra parada aguardando cabos e quadros"),
 ]
+
+# dados extras da obra (RF10): cliente, responsável e há quantos dias começou
+OBRA_EXTRA = {
+    "Edifício Atlântico": ("Atlântico Empreendimentos", "Eng. Marina Duarte", 120),
+    "Residencial Jaboatão Park": ("Jaboatão Park Incorporadora", "Eng. Carlos Mendes", 60),
+    "Galpão Logístico Olinda": ("Olinda Log S.A.", "Eng. Renata Lima", 90),
+}
+
+# categorias de material (RF06): nome da categoria -> começos de nome que pertencem a ela
+CATEGORIAS = {
+    "Condutores": ("Cabo",), "Proteção": ("Disjuntor", "DR "), "Infraestrutura": ("Eletroduto", "Quadro"),
+    "Acabamento": ("Tomada", "Interruptor"), "Conexão": ("Conector", "Terminal", "Parafuso", "Fita"),
+    "Iluminação": ("Lâmpada", "Refletor"),
+}
 
 # estoque FINAL desejado (aplicado por um AJUSTE de inventário) e pedidos ABERTOS, para o diagnóstico
 # material -> (estoque final, [(obra, quantidade)])
@@ -107,7 +121,9 @@ async def gerar(rng: random.Random):
     async with AsyncSessionLocal() as db:
         # ---- usuários e obras ----
         obras = [Obra(nome=n, cidade=c, nivel_prioridade=p, prazo_entrega=hoje + timedelta(days=d),
-                      parada_por_falta_material=parada, progresso=prog, descricao_andamento=desc)
+                      parada_por_falta_material=parada, progresso=prog, descricao_andamento=desc,
+                      cliente=OBRA_EXTRA[n][0], responsavel=OBRA_EXTRA[n][1],
+                      data_inicio=hoje - timedelta(days=OBRA_EXTRA[n][2]))
                  for n, c, p, d, parada, prog, desc in OBRAS]
         db.add_all(obras)
         await db.flush()
@@ -121,10 +137,15 @@ async def gerar(rng: random.Random):
         await db.flush()
 
         # ---- materiais com saldo inicial (ENTRADA) ----
+        categorias = {n: Categoria(nome=n) for n in CATEGORIAS}
+        db.add_all(categorias.values())
+        await db.flush()
         materiais, estoque = [], {}
         movs = []
         for nome, un, crit, ini, *_ in MATERIAIS:
-            m = Material(nome=nome, unidade=un, quantidade_estoque=0, estoque_critico=crit)
+            cat = next((n for n, comeco in CATEGORIAS.items() if nome.startswith(comeco)), None)
+            m = Material(nome=nome, unidade=un, quantidade_estoque=0, estoque_critico=crit,
+                         categoria_id=categorias[cat].id if cat else None)
             materiais.append(m)
         db.add_all(materiais)
         await db.flush()
@@ -279,4 +300,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Consoles do Windows (cp1252) não imprimem emoji: sem isto o script quebrava no fim, depois de gravar os dados.
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
     main()

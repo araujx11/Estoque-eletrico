@@ -1,8 +1,61 @@
 # ElectroStock — Controle de Estoque Paralelo para Engenharia Elétrica
 
-MVP de um sistema de controle de estoque com **processamento concorrente
-de requisições**, feito para uma empresa fictícia de engenharia elétrica
-com várias obras simultâneas (Recife, Jaboatão, Olinda...).
+Sistema web de controle de estoque com **processamento concorrente de requisições**, feito para uma empresa
+fictícia de engenharia elétrica (E&S Engenharia e Consultoria) com várias obras simultâneas (Recife, Jaboatão, Olinda...).
+
+**Versão atual: 1.0.0-rc1 (Release Candidate, Sprint 10).** Projeto da disciplina Fábrica de Software, **Grupo 9**.
+
+## Objetivo da solução
+
+Várias obras pedem os mesmos materiais ao mesmo tempo, e o almoxarifado precisa saber **quem recebe primeiro, quanto falta e o que
+foi movimentado**. O ElectroStock:
+
+- impede que o estoque fique negativo ou seja «prometido» duas vezes (lock pessimista no banco);
+- atende os pedidos por **prioridade** (obra parada, nível da obra, prazo, ordem de chegada), com vários workers em paralelo;
+- mostra o **déficit antes de acontecer** (diagnóstico com semáforo e simulação «e se…?»);
+- guarda **todo o histórico** (livro-razão de movimentações, devoluções, auditoria) e gera **relatórios com CSV**;
+- separa o que cada **perfil** pode fazer (gestor, almoxarife, engenheiro).
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Backend | Python 3.13, FastAPI, Uvicorn, Pydantic 2 (API REST assíncrona) |
+| Banco de dados | PostgreSQL 16 (Docker), SQLAlchemy 2 assíncrono + asyncpg, **Alembic** (migrações) |
+| Segurança | JWT (PyJWT), senhas com bcrypt, limite de tentativas de login |
+| Frontend | HTML, CSS e JavaScript puros (módulos ES), Chart.js; servido pela própria API |
+| Testes | pytest + pytest-asyncio (500 testes, 96 % de cobertura), Playwright (roteiros de navegador) |
+| Infraestrutura | Docker Compose (PostgreSQL) |
+
+## Requisitos para executar
+
+- **Python 3.13** (versão usada no desenvolvimento e nos testes)
+- **Docker Desktop** (para o PostgreSQL) ou um PostgreSQL 16 próprio
+- **Git**
+- Opcional, só para os roteiros de navegador: Google Chrome e `pip install playwright`
+
+## Equipe (Grupo 9)
+
+| Integrante | Matrícula | Papel |
+|---|---|---|
+| Paulo Vinicius Feliciano de Souza | 001618133 | Scrum Master / Product Owner |
+| Wagner Vinícius Cassimiro da Silva | 01615748 | Desenvolvimento |
+| Lucas Araújo da Silva | 01589449 | Desenvolvimento |
+
+Repositório: <https://github.com/araujx11/Estoque-eletrico>
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/api.md`](docs/api.md) | **documentação da API**: 44 endpoints com perfis, parâmetros, corpos, respostas, códigos de erro e exemplos reais (contrato em [`docs/openapi.json`](docs/openapi.json); Swagger em `/docs`) |
+| [`docs/arquitetura.md`](docs/arquitetura.md) | camadas, fluxo do pedido, **todos os endpoints com os perfis**, variáveis de ambiente, estrutura |
+| [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md) | diagrama gerado do código, relacionamentos, regras de integridade, migrações |
+| [`docs/requisitos.md`](docs/requisitos.md) | situação final dos requisitos funcionais e não funcionais |
+| [`docs/regras-de-negocio.md`](docs/regras-de-negocio.md) | regras RN01 a RN29, com onde cada uma é garantida |
+| [`docs/testes.md`](docs/testes.md) | estratégia, como executar, suítes, cobertura (96 %) e roteiros de navegador |
+| [`docs/achados.md`](docs/achados.md) | bugs e fragilidades encontrados, com a correção |
+| [`docs/benchmark.md`](docs/benchmark.md) | metodologia e resultados do benchmark de concorrência |
 
 ## O problema que o sistema resolve
 
@@ -80,8 +133,16 @@ uvicorn app.main:app --reload
 ```
 Sobe também os **3 workers** da fila (`N_WORKERS` em `app/main.py`).
 
-- **Frontend:** http://localhost:8000/
-- **Swagger:** http://localhost:8000/docs (botão **Authorize**: `username` = e-mail, `password` = senha)
+- **Frontend:** http://127.0.0.1:8000/
+- **Swagger:** http://127.0.0.1:8000/docs (botão **Authorize**: `username` = e-mail, `password` = senha). Referência completa em [`docs/api.md`](docs/api.md).
+
+No Windows, prefira `127.0.0.1` a `localhost` (o `localhost` pode demorar por causa do IPv6).
+
+### Configuração do banco de dados
+O `docker compose up -d` (passo 1) cria o PostgreSQL com o banco `estoque_db`, usuário `estoque_user` e senha `estoque_pass` (só para desenvolvimento;
+veja `docker-compose.yml`). **Não é preciso criar tabelas à mão:** ao subir, a API aplica as migrações do Alembic (`alembic/versions/0001` a `0008`) e cria o
+gestor inicial do `.env`. Para usar outro PostgreSQL, ajuste só o `DATABASE_URL` do `.env`. Detalhes e comandos em [Migrações com Alembic](#migrações-com-alembic);
+o esquema final (tabelas, chaves e regras) está em [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 
 ### Primeiro acesso
 Se a tabela de usuários estiver vazia, a API cria um **gestor** com as credenciais
@@ -90,43 +151,43 @@ http://localhost:8000/, abra **Usuários** e cadastre almoxarifes e engenheiros
 (engenheiro precisa de uma obra). Para trocar a senha do gestor, use "Redefinir senha" na mesma tela.
 
 ### Perfis e permissões
-Validadas no backend (401 sem token, 403 sem permissão); o frontend só esconde o que o perfil não pode usar.
+Validadas no backend (401 sem login, 403 sem permissão); o frontend só esconde o que o perfil não pode usar. A política de **todas as rotas** está em
+[`docs/arquitetura.md`](docs/arquitetura.md) e é testada em `tests/test_matriz_permissoes.py` (rota nova sem política declarada derruba a suíte).
 
 | Recurso | gestor | almoxarife | engenheiro |
 |---|:-:|:-:|:-:|
-| Usuários (criar/listar/editar/redefinir senha) | ✅ | ❌ | ❌ |
-| Obras: listar | todas | todas | só a sua |
-| Obras: criar / andamento / remover | ✅ | ❌ | ❌ |
-| Materiais: listar | ✅ | ✅ | ✅ (leitura) |
-| Materiais: criar / editar / ajustar estoque | ✅ | ✅ | ❌ |
-| Materiais: remover | ✅ | ❌ | ❌ |
-| Requisições: ver | todas | todas | só da sua obra |
-| Requisições: criar | qualquer obra | ❌ | só a sua obra |
-| Dashboard | geral | geral | só a sua obra |
-| Diagnóstico de déficit (global) | ✅ | ✅ | ❌ |
-| Movimentações: ver / registrar entrada e ajuste | ✅ | ✅ | ❌ |
-| Relatórios: consumo, período, taxa de atendimento | todos | todos | só a sua obra |
-| Relatórios: estoque crítico | ✅ | ✅ | ✅ |
-| Relatório de desempenho do processamento | ✅ | ✅ | ❌ |
-| Auditoria | ✅ | ❌ | ❌ |
+| Usuários (criar, listar, editar, redefinir senha) e Auditoria | ✅ | ❌ | ❌ |
+| Obras: consultar | todas | todas | só a sua |
+| Obras: cadastrar, andamento, desativar, reativar | ✅ | ❌ | ❌ |
+| Materiais: consultar | ✅ | ✅ | ✅ (leitura) |
+| Materiais e categorias: cadastrar e editar | ✅ | ✅ | ❌ |
+| Materiais e categorias: desativar, reativar, remover | ✅ | ❌ | ❌ |
+| Entradas, ajustes, devoluções e histórico de movimentações | ✅ | ✅ | ❌ |
+| Pedidos: consultar | todos | todos | só os da sua obra |
+| Pedidos: criar | qualquer obra | ❌ | só a sua obra |
+| Dashboard e Busca | completos | completos | só a sua obra |
+| Diagnóstico de déficit | ✅ | ✅ | ❌ |
+| Relatórios de consumo, período, estoque crítico e taxa | todos | todos | só a sua obra |
+| Relatórios de movimentações e de desempenho | ✅ | ✅ | ❌ |
 
-Cada requisição guarda o `solicitante_id` (usuário logado) para auditoria.
+Cada requisição guarda o `solicitante_id` (usuário logado) e a saída no livro-razão guarda o mesmo responsável.
 
-### Telas e recursos de gestão
+### Telas
 | Tela (menu) | Para quê | Perfis |
 |---|---|---|
-| **Dashboard** | cards, 4 gráficos (Chart.js por CDN), alertas de estoque crítico, seletor de período | todos (engenheiro: só a sua obra) |
-| **Diagnóstico de déficit** | simula a distribuição do estoque atual entre os pedidos abertos, com semáforo 🟢🟡🔴 e simulação "e se…?" | gestor, almoxarife |
-| **Materiais** | busca, cadastro/edição, atalho "+ Entrada" | todos (edição: gestor/almoxarife) |
-| **Movimentações** | histórico (filtros + paginação), registrar entrada e ajuste de inventário | gestor, almoxarife |
-| **Requisições** | pedidos com vários materiais, busca e filtros, atualização automática | todos |
-| **Relatórios** | consumo, requisições por período, estoque crítico, taxa de atendimento, desempenho — com exportação **CSV** para Excel | todos (escopo por perfil) |
-| **Auditoria** | quem fez o quê (login, usuários, estoque, pedidos); nunca grava senhas | gestor |
+| **Dashboard** | 6 indicadores clicáveis, 5 gráficos, atividade recente do estoque, alertas de estoque crítico, seletor de período | todos (engenheiro: só a sua obra) |
+| **Busca** | procura em materiais, obras, pedidos, movimentações e usuários, conforme o perfil | todos |
+| **Diagnóstico de déficit** | simula a distribuição do estoque atual entre os pedidos abertos, com semáforo e simulação «e se…?» | gestor, almoxarife |
+| **Materiais** | cadastro e edição, categorias, filtros (categoria, só críticos), desativar e reativar | todos (edição: gestor e almoxarife) |
+| **Movimentações** | entrada, ajuste e devolução; histórico com filtros e **CSV** | gestor, almoxarife |
+| **Obras** | cadastro com cliente, responsável, início e prazo; andamento; desativar e reativar | gestor (almoxarife consulta; engenheiro vê a sua) |
+| **Requisições** | pedidos com vários materiais, filtros, atualização automática, atalho «Devolver» | todos |
+| **Relatórios** | seis relatórios (consumo, período, estoque crítico, taxa, movimentações, desempenho) com **CSV** | todos (escopo por perfil) |
+| **Usuários** | cadastro, edição, desativação e redefinição de senha | gestor |
+| **Auditoria** | quem fez o quê, histórico de um registro, **CSV**; nunca grava senhas | gestor |
 
-Endpoints novos: `GET /diagnostico/deficit`, `POST /diagnostico/simular`, `GET /movimentacoes`,
-`POST /movimentacoes/entrada`, `POST /movimentacoes/ajuste`, `GET /relatorios/{consumo,requisicoes-por-periodo,estoque-critico,taxa-atendimento,desempenho}`
-(`?formato=csv` exporta), `GET /dashboard/completo`, `GET /auditoria`. Detalhes, regras de cálculo, a regra do semáforo e as limitações do
-diagnóstico estão em [`docs/relatorios-e-diagnostico.md`](docs/relatorios-e-diagnostico.md).
+A lista completa de endpoints, com os perfis de cada um, está em [`docs/arquitetura.md`](docs/arquitetura.md). Regras de cálculo dos relatórios e do semáforo do diagnóstico:
+[`docs/relatorios-e-diagnostico.md`](docs/relatorios-e-diagnostico.md).
 
 ### Dados de demonstração (para vídeos/apresentação)
 Dados **fictícios** (25+ materiais elétricos, 3 obras, ~30 dias de pedidos e movimentações, pedidos abertos para o diagnóstico mostrar 🟢🟡🔴):
@@ -160,6 +221,7 @@ nome não termine em `_test` ou `_bench`, então o `estoque_db` nunca é tocado.
 | `ERRO_MAX_TENTATIVAS` | `3` (falhas aceitas antes do erro definitivo) |
 | `ERRO_BACKOFF_BASE_S` | `5` (espera após a 1ª falha; dobra a cada falha) |
 | `AUTO_MIGRAR` | `1` (aplica as migrações do Alembic ao subir a API; `0` desliga) |
+| `FUSO_HORAS` | `-3` (fuso do negócio em relação ao UTC; vale para filtros de data, relatórios por dia e CSV) |
 | `LOGIN_MAX_TENTATIVAS` | `5` (falhas de login por e-mail antes do bloqueio) |
 | `LOGIN_MAX_TENTATIVAS_IP` | `20` (falhas por IP; maior porque vários usuários podem dividir um IP) |
 | `LOGIN_BLOQUEIO_MIN` | `15` (minutos de bloqueio / janela de contagem) |
@@ -169,7 +231,7 @@ docker compose up -d                       # o Postgres precisa estar no ar
 .\venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt        # pytest, pytest-asyncio, matplotlib
 
-pytest                                     # tudo (~1,5 min)
+pytest                                     # tudo: 500 testes (~2 min)
 pytest -m "not stress"                     # pula o teste de estresse (200 requisições simultâneas)
 pytest tests/test_senhas_fila.py tests/test_prioridade_concorrente.py tests/test_reprocessamento.py   # achados 14 e 1 (corrigidos)
 ```
@@ -217,6 +279,7 @@ python -m alembic upgrade head             # aplica o que falta
 | `0005` | `obra_id` nas movimentações, usado pelas devoluções (RF15) |
 | `0006` | `ativo` e `desativado_em` em materiais e obras (exclusão lógica, achado 11) |
 | `0007` | tabela `tentativas_login` (limite de tentativas de login, achado 12) |
+| `0008` | tabela `categorias`, `materiais.categoria_id` e `obras.cliente`, `responsavel`, `data_inicio` (RF06 e RF10) |
 
 **Ao subir a API, as migrações são aplicadas sozinhas** (`init_models()` roda `alembic upgrade head`; um lock do Postgres impede que vários processos migrem ao mesmo tempo).
 Banco novo: basta subir a API. `AUTO_MIGRAR=0` desliga isso, para quem prefere rodar `python -m alembic upgrade head` à mão antes. Fora do PostgreSQL (SQLite) só há `create_all`.
@@ -250,36 +313,42 @@ estoque nunca fica negativo.
 ```
 app/
 ├── main.py                  # entrada da aplicação, sobe os workers
-├── models.py                 # Material, Obra, Requisicao, Usuario (SQLAlchemy)
+├── models.py                 # Usuario, Obra, Categoria, Material, Requisicao, MovimentacaoEstoque, LogAuditoria, TentativaLogin
 ├── schemas.py                 # validação de entrada/saída (Pydantic)
 ├── core/
 │   ├── database.py            # engine assíncrona + sessão do banco
 │   ├── config.py              # variáveis do .env
 │   ├── security.py            # bcrypt + JWT
 │   ├── auth.py                # get_current_user, exigir_perfis
-│   └── erros.py               # mensagens de erro em português (422 e textos padrão)
+│   ├── erros.py               # mensagens de erro em português (422 e textos padrão), com rótulo de cada campo
+│   └── fuso.py                # fuso do negócio (dia do usuário, CSV)
 ├── services/
 │   ├── estoque_service.py     # <- lógica crítica de lock/consistência (+ saída no livro-razão)
 │   ├── fila_service.py        # fila de prioridade + pool de workers
 │   ├── prioridade.py          # chave de prioridade (compartilhada pela fila e pelo diagnóstico)
 │   ├── diagnostico_service.py # simulação do déficit + semáforo
 │   ├── auditoria_service.py   # registro de auditoria (sem segredos)
-│   └── csv_export.py          # CSV compatível com Excel pt-BR
+│   ├── csv_export.py          # CSV compatível com Excel pt-BR
+│   ├── login_limite.py        # limite de tentativas de login
+│   └── regras.py              # unidades que só aceitam inteiros (RN25)
 └── api/
-    ├── routes.py               # materiais, obras, requisições, dashboard resumido
+    ├── routes.py               # materiais, obras, pedidos e requisições
+    ├── categorias_routes.py    # /categorias
+    ├── busca_routes.py         # /busca (pesquisa global)
     ├── auth_routes.py          # /auth e /usuarios
-    ├── estoque_routes.py       # /movimentacoes e /auditoria
+    ├── estoque_routes.py       # /movimentacoes (entrada, ajuste, devolução) e /auditoria
     ├── diagnostico_routes.py   # /diagnostico (déficit e simulação)
     └── relatorios.py           # /relatorios/* (+CSV) e /dashboard/completo
 frontend/                        # HTML+CSS+JS puros, servidos pela API (/, /login, /static)
 ├── index.html, login.html
 ├── css/style.css
-└── js/ api.js, app.js, login.js, pages/{dashboard,materiais,obras,requisicoes,usuarios}.js
+└── js/ api.js, app.js, login.js, pages/{dashboard,busca,diagnostico,materiais,movimentacoes,obras,requisicoes,relatorios,usuarios,auditoria}.js
 scripts/seed_demo.py             # dados fictícios de demonstração (idempotente, --reset)
-tests/                           # pytest no Postgres: regras, concorrência, fila, API, permissões, diagnóstico, relatórios
+tests/                           # pytest no Postgres (500 testes): regras, concorrência, fila, API, permissões, validação, relatórios
+tests_interface/                 # roteiros de navegador (Playwright) e sondagem da API (ver docs/testes.md)
 benchmarks/                      # benchmark de concorrência + controle negativo + relatório
 devtools/dbutil.py               # cria/limpa os bancos descartáveis (_test, _bench)
-docs/                            # benchmark.md (metodologia e resultados) e achados.md
+docs/                            # arquitetura, modelo de dados, requisitos, regras, testes, achados e benchmark
 demo_concorrencia.py            # script que reproduz o cenário de disputa
 docker-compose.yml               # sobe o Postgres local
 ```
@@ -289,7 +358,25 @@ docker-compose.yml               # sobe o Postgres local
 - [ ] Métricas: tempo médio de fila, throughput por worker, contenção de lock
 - [ ] Testes de carga simulando N obras x M materiais concorrentes
 - [ ] Trocar a fila em memória por Redis Streams/RabbitMQ e comparar
-- [ ] Endpoint de "diagnóstico de déficit" (o que o enunciado descreveu:
+- [x] Endpoint de "diagnóstico de déficit" (o que o enunciado descreveu:
       "Cabo insuficiente, déficit de 20m, Obra C pendente")
 - [x] Autenticação/autorização por perfil e obra
 - [x] Alembic para migrações versionadas do schema (aplicado na partida; `AUTO_MIGRAR=0` desliga)
+
+## Sprint 08: regras revisadas, categorias e permissões
+- **Categorias de material** (`/categorias`, tela Materiais) e **dados da obra** (cliente, responsável, início): migração `0008`.
+- **Regras RN24 a RN28** em `docs/regras-de-negocio.md`: nome de material único sem caixa, unidades inteiras, unidade fixa com histórico, obra única por cidade.
+- **Matriz de permissões** testada rota a rota em `tests/test_matriz_permissoes.py`.
+
+## Sprint 09: testes completos
+- **497 testes automatizados** (eram 375) e **96 % de cobertura** de `app/` (`docs/testes.md`); roteiros de navegador em `tests_interface/` (72 casos) e sondagem de 139 casos de entrada inválida.
+- **Bugs corrigidos:** o «dia» do usuário agora é o do fuso do negócio (achado 9, `FUSO_HORAS`), campos sem rótulo nas mensagens de validação (achado 23) e título da aba (achado 24).
+- **Documentação atualizada e gerada do código:** `docs/arquitetura.md`, `docs/modelo-de-dados.md`, `docs/requisitos.md`, `docs/testes.md`.
+
+## Sprint 10: Release Candidate
+- **API documentada:** [`docs/api.md`](docs/api.md) e [`docs/openapi.json`](docs/openapi.json), **gerados do código** (`python -m scripts.gerar_docs_api`); Swagger com grupos e resumos em português.
+- **Banco conferido:** `alembic upgrade head` em banco vazio produz exatamente o esquema dos modelos (0 diferenças no autogenerate do Alembic).
+- **Interface revisada:** botões e «Situação» que ficavam cortados nas tabelas de Obras e do Diagnóstico, rótulo cortado no gráfico do Dashboard; a demonstração agora traz categorias e cliente/responsável/início das obras.
+- **Correção:** `python -m scripts.seed_demo` quebrava no fim, no console do Windows (emoji em cp1252), depois de gravar os dados.
+- **Verificação final:** 500 testes automatizados, 72 casos de navegador (34 + 31 + 7) e sondagem de 139 entradas inválidas, todos sem falha.
+- **Pendências conhecidas** (tabela com o plano em `docs/achados.md`): achados 4, 5, 6, 7, 10, 13 e 17. São limitações da fila em memória e de prioridade com vários processos, mais uma fragilidade menor no `PUT /materiais`; nenhuma impede os fluxos principais.
