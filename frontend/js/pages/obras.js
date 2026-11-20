@@ -1,4 +1,4 @@
-import {api, apiJson, comBotao, confirmar, dataHora, esc, formJson, toast, $} from '../api.js';
+import {api, apiJson, comBotao, confirmar, dataHora, esc, fmtData, formJson, toast, $} from '../api.js';
 
 export const titulo = 'Obras';
 export const perfis = ['gestor', 'almoxarife'];
@@ -14,7 +14,10 @@ export async function montar(el, usuario) {
         <label>Cidade<input name="cidade" required maxlength="80"></label>
         <label>Prioridade (1 = mais urgente)
           <select name="nivel_prioridade"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label>Data de início<input name="data_inicio" type="date"></label>
         <label>Prazo de entrega<input name="prazo_entrega" type="datetime-local"></label>
+        <label>Cliente<input name="cliente" maxlength="120" placeholder="Opcional"></label>
+        <label>Responsável pela obra<input name="responsavel" maxlength="120" placeholder="Opcional"></label>
         <label class="chk full"><input name="parada_por_falta_material" type="checkbox"> Obra parada por falta de material</label>
         <button class="full" type="submit">Cadastrar obra</button>
       </form></section>` : ''}
@@ -37,8 +40,10 @@ export async function montar(el, usuario) {
     const termo = $('#busca', el).value.trim().toLowerCase(), st = $('#fStatus', el).value;
     const vis = lista.filter(o => (!st || o.status === st) && (o.nome + ' ' + o.cidade).toLowerCase().includes(termo));
     $('#tab', el).innerHTML = vis.length
-      ? `<tr><th>Obra</th><th>Cidade</th><th>Status</th><th>Andamento</th><th>Prio.</th><th>Prazo</th><th>Parada</th><th></th></tr>` + vis.map(o => `
+      ? `<tr><th>Obra</th><th>Cidade</th><th>Cliente / responsável</th><th>Início</th><th>Status</th><th>Andamento</th><th>Prio.</th><th>Prazo</th><th>Parada</th><th></th></tr>` + vis.map(o => `
         <tr class="${o.ativo === false ? 'inativo' : ''}"><td>${esc(o.nome)}${o.ativo === false ? ' <span class="badge">desativada</span>' : ''}</td><td>${esc(o.cidade)}</td>
+        <td>${o.cliente ? esc(o.cliente) : '<span class="mut">—</span>'}${o.responsavel ? `<div class="desc">${esc(o.responsavel)}</div>` : ''}</td>
+        <td>${o.data_inicio ? fmtData(o.data_inicio.slice(0, 10)) : '<span class="mut">—</span>'}</td>
         <td><span class="badge s-${o.status}">${o.status === 'finalizada' ? 'Finalizada' : 'Em andamento'}</span>
           ${o.finalizada_em ? `<div class="desc">${dataHora(o.finalizada_em)}</div>` : ''}</td>
         <td><div class="bar" title="${o.progresso}%"><i style="width:${o.progresso}%"></i></div>${o.progresso}%
@@ -46,7 +51,8 @@ export async function montar(el, usuario) {
         <td>${o.nivel_prioridade}</td><td>${dataHora(o.prazo_entrega)}</td>
         <td>${o.parada_por_falta_material ? '⚠️ sim' : 'não'}</td>
         <td>${gestor ? (o.ativo === false ? `<button class="sm" data-reativar="${o.id}">Reativar</button>`
-          : `<button class="sm" data-and="${o.id}">Andamento</button>
+          : `<a class="btnlink" href="#/requisicoes?obra=${o.id}">Requisições</a>
+          <button class="sm" data-and="${o.id}">Andamento</button>
           <button class="sm del" data-rm="${o.id}">Desativar</button>`) : ''}</td></tr>`).join('')
       : '<tr><td class="empty">Nenhuma obra cadastrada.</td></tr>';
   }
@@ -65,6 +71,7 @@ export async function montar(el, usuario) {
         try {
           const corpo = formJson(e.target);
           if (corpo.prazo_entrega) corpo.prazo_entrega = new Date(corpo.prazo_entrega).toISOString();
+          if (corpo.data_inicio) corpo.data_inicio = corpo.data_inicio + 'T00:00:00';
           await apiJson('/obras', 'POST', corpo);
           toast('Obra cadastrada', 'ok'); e.target.reset(); await carregar();
         } catch (err) { toast(err.message, 'err'); }

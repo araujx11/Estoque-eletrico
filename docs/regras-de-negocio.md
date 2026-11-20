@@ -10,12 +10,12 @@ e o lugar onde cada uma é garantida (código e testes).
 | RN01 | Um material não poderá possuir quantidade negativa | Implementada | Lock no material em `estoque_service`; `quantidade_estoque >= 0` na validação; ajuste que deixaria o saldo negativo é recusado (409). Testes: `test_regras_estoque`, `test_concorrencia`, `test_movimentacoes` |
 | RN02 | Somente usuários autorizados poderão alterar o estoque | Implementada | Perfis gestor e almoxarife (`app/core/auth.py`). Teste: `test_permissoes` |
 | RN03 | Toda saída deve estar associada a uma solicitação ou operação autorizada | Implementada | A saída só nasce em `processar_requisicao` e guarda o `requisicao_id` |
-| RN04 | Toda movimentação deve possuir data, hora e responsável | **Parcial** | Data e hora sempre; responsável direto em entradas e ajustes (`usuario_id`); nas saídas, pela requisição (`solicitante_id`) |
+| RN04 | Toda movimentação deve possuir data, hora e responsável | **Implementada (RN20)** | Data e hora sempre; responsável em entradas, ajustes, devoluções e, desde a Sprint 06, também nas saídas (`usuario_id` = solicitante do pedido) |
 | RN05 | Uma solicitação não poderá retirar quantidade superior à disponível | Implementada | Resultado aprovada / parcial / negada conforme o saldo lido sob lock |
 | RN06 | Uma solicitação aprovada atualiza o estoque de forma transacional | Implementada | Débito, saída no livro-razão e status na mesma transação |
 | RN07 | Operações simultâneas respeitam mecanismos de sincronização | Implementada e **atualizada (RN15)** | `SELECT ... FOR UPDATE`; a ordem de atendimento passou a ser garantida (Sprint 05) |
 | RN08 | Cada obra possui identificação única | Implementada | Chave primária |
-| RN09 | Cada material possui identificação única | Implementada | Chave primária e nome único |
+| RN09 | Cada material possui identificação única | Implementada e **reforçada (RN24)** | Chave primária e nome único, agora **sem diferenciar maiúsculas/minúsculas nem espaços nas pontas** |
 | RN10 | Uma devolução atualiza a quantidade disponível | **Implementada (RN21)** | Tipo de movimentação `devolucao` e `POST /movimentacoes/devolucao` |
 | RN11 | Materiais abaixo do estoque mínimo são identificados | Implementada | `estoque_critico`; alertas no dashboard e relatório |
 | RN12 | Operações críticas são registradas no histórico | Implementada | `movimentacoes_estoque` e `auditoria` |
@@ -99,6 +99,50 @@ novos pedidos (nem entradas, no caso do material) e não entram na fila. Podem s
 **Regra.** Após N falhas seguidas de login para o mesmo e-mail (ou para o mesmo IP, com limite maior) dentro da janela de bloqueio, novas tentativas são recusadas por alguns minutos com a mensagem
 «Muitas tentativas. Tente novamente em X minutos.», mesmo com a senha correta. O bloqueio é registrado na auditoria (`login_bloqueado`). Os valores são configuráveis (README).
 **Testes.** `tests/test_login_limite.py`.
+
+## 2-C. Regras novas da revisão da Sprint 08 (RN24 a RN28)
+
+Encontradas pela sondagem das regras contra o sistema em execução. Cada uma tem a medição **antes** da correção em `docs/achados.md` (achados 18 a 22).
+
+### RN24 (nova, RN09 reforçada) — O nome do material é único sem diferenciar caixa nem espaços
+**Regra.** «Cabo 10mm2», «cabo 10mm2» e « Cabo 10mm2 » são o mesmo material. O nome é gravado sem espaços nas pontas e a criação ou a renomeação para um nome já usado (ativo ou desativado) é recusada (409).
+**Justificativa.** O índice único do banco diferenciava maiúsculas; o banco de desenvolvimento já tinha «fio de cobre» e «Fio de cobre» como dois materiais.
+**Implementação.** `func.lower(nome)` na criação e na edição (`app/api/routes.py`) e remoção dos espaços das pontas no esquema (`app/schemas.py`). **Testes.** `tests/test_regras_sprint8.py` (RN24).
+**Limite.** Nomes que já estavam duplicados no banco não são alterados; só novos cadastros são verificados.
+
+### RN25 (nova) — Unidades contadas em inteiros só aceitam quantidades inteiras
+**Regra.** `un`, `cx`, `rolo`, `barra`, `pç` e `par` só aceitam inteiros em estoque, estoque crítico, entradas, ajustes, devoluções e pedidos (422). `m`, `kg` e `L` aceitam até 3 casas decimais (RN17).
+**Justificativa.** O sistema aceitava «0,5 disjuntor» em entrada, ajuste e pedido.
+**Implementação.** `app/services/regras.py` (`exigir_quantidade_da_unidade`) e validação no esquema do material. O frontend ajusta o campo (`step=1`) e `/unidades` informa quais são inteiras. **Testes.** `tests/test_regras_sprint8.py` (RN25).
+
+### RN26 (nova) — A unidade do material não muda depois que ele tem histórico
+**Regra.** Trocar a unidade é recusado (409) se o material já tem movimentação ou requisição: «100 m» não pode virar «100 un» no passado. Material sem histórico pode trocar.
+**Implementação.** `editar_material` em `app/api/routes.py`. **Testes.** `tests/test_regras_sprint8.py` (RN26).
+
+### RN27 (nova) — Não há duas obras com o mesmo nome na mesma cidade
+**Regra.** Nome e cidade (sem diferenciar caixa nem espaços) não podem se repetir (409); o mesmo nome em outra cidade é permitido. A identificação continua sendo o código da obra (RN08).
+**Implementação.** `criar_obra` em `app/api/routes.py`. **Testes.** `tests/test_regras_sprint8.py` (RN27).
+
+### RN28 (nova, RF06) — Categorias de material
+**Regra.** Todos consultam; gestor e almoxarife cadastram e renomeiam; só o gestor remove. O nome é único sem diferenciar caixa (409). Uma categoria usada por algum material (ativo ou desativado) não é removida (409). O material pode ficar sem categoria.
+**Implementação.** `app/api/categorias_routes.py`, tabela `categorias`, coluna `materiais.categoria_id` (migração `0008`). **Testes.** `tests/test_regras_sprint8.py` (RN28).
+
+### Dados da obra (RF10)
+`cliente`, `responsavel` e `data_inicio` são opcionais (migração `0008`); texto vazio vira nulo e a data de início não pode ser depois do prazo (422).
+
+### RN29 (nova, achado 9) — O «dia» do usuário é o do fuso do negócio
+**Regra.** Os horários são gravados em UTC, mas todo «dia» que o usuário enxerga (filtros de data, relatórios e gráficos por dia, dashboard, horários dos arquivos CSV) segue o fuso do negócio (`FUSO_HORAS`, padrão −3, Recife). Um pedido feito às 22h30 do dia 10 aparece no dia 10.
+**Justificativa.** Antes, o filtro do dia 18 devolvia 0 registros de movimentações feitas às 22h12 do dia 18, e os CSVs saíam 3 horas à frente da tela.
+**Implementação.** `app/core/fuso.py`, usado em `intervalo()` (filtros), `date_trunc` dos relatórios e do dashboard e em `csv_export.py`. **Testes.** `tests/test_fuso.py`.
+
+### RN16 (estendida na Sprint 09) — Todo campo da API tem rótulo de usuário
+**Regra.** As mensagens de validação usam o nome do campo em linguagem do usuário («Data de início», «Texto da busca»), nunca o nome técnico («Data inicio», «Q»).
+**Justificativa.** A sondagem encontrou 18 campos sem rótulo, que apareciam como «Categoria id», «Acao», «Requisicao id» ou «Q: é obrigatório».
+**Testes.** `test_todo_campo_da_api_tem_rotulo_de_usuario` e os 116 casos de `tests/test_validacao_ampla.py`.
+
+## 2-D. Política de acesso (Sprint 08)
+
+A política por perfil está em `tests/test_matriz_permissoes.py` (tabela `POLITICA`): toda rota da API precisa estar na tabela, sem login responde 401, perfil sem permissão responde 403 e perfil com permissão passa pela autorização. Uma rota nova sem política declarada faz a suíte falhar.
 
 ## 3. Regras que já existiam no código e não estavam no planejamento
 

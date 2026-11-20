@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import exigir_perfis, get_current_user
 from app.core.database import get_db
 from app.models import (
-    Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusObra, StatusRequisicao, TipoMovimentacao, Usuario,
+    Categoria, Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusObra, StatusRequisicao, TipoMovimentacao, Usuario,
 )
 from app.schemas import (
     DashboardOut,
@@ -18,6 +18,7 @@ from app.schemas import (
     ResumoOut, Unidade, UNIDADES_DESCRICAO,
 )
 from app.services import auditoria_service
+from app.services.regras import UNIDADES_INTEIRAS, exigir_quantidade_da_unidade
 from app.services.fila_service import fila_global
 
 router = APIRouter()
@@ -38,7 +39,7 @@ def _checar_obra(usuario: Usuario, obra_id: int):
 
 @router.get("/unidades")
 async def listar_unidades(_: Usuario = Depends(get_current_user)):
-    return [{"valor": u.value, "descricao": UNIDADES_DESCRICAO[u]} for u in Unidade]
+    return [{"valor": u.value, "descricao": UNIDADES_DESCRICAO[u], "inteira": u.value in UNIDADES_INTEIRAS} for u in Unidade]
 
 
 @router.get("/resumo", response_model=ResumoOut)
@@ -69,7 +70,9 @@ async def criar_material(
 ):
     dados = payload.model_dump()
     dados["unidade"] = payload.unidade.value
-    existente = (await db.execute(select(Material).where(Material.nome == payload.nome))).scalars().first()
+    await _validar_categoria(db, payload.categoria_id)
+    # RN24: o nome é único sem diferenciar maiúsculas/minúsculas e sem contar espaços nas pontas
+    existente = (await db.execute(select(Material).where(func.lower(Material.nome) == payload.nome.lower()))).scalars().first()
     if existente is not None:
         raise HTTPException(409, "Já existe um material com esse nome, mas ele está desativado. Reative-o em vez de criar outro."
                             if not existente.ativo else "Já existe um material com esse nome")
@@ -95,6 +98,7 @@ async def criar_material(
 async def listar_materiais(
     busca: str | None = Query(default=None, max_length=100, description="texto no nome do material"),
     somente_criticos: bool = False,
+    categoria_id: int | None = Query(default=None, description="só os materiais desta categoria (0 = sem categoria)"),
     incluir_inativos: bool = Query(default=False, description="só o gestor: inclui os desativados"),
     db: AsyncSession = Depends(get_db), usuario: Usuario = Depends(get_current_user),
 ):
@@ -105,7 +109,14 @@ async def listar_materiais(
         consulta = consulta.where(Material.nome.ilike(f"%{busca.strip()}%"))
     if somente_criticos:
         consulta = consulta.where(Material.quantidade_estoque <= Material.estoque_critico)
+    if categoria_id is not None:
+        consulta = consulta.where(Material.categoria_id.is_(None) if categoria_id == 0 else Material.categoria_id == categoria_id)
     return (await db.execute(consulta)).scalars().all()
+
+
+async def _validar_categoria(db: AsyncSession, categoria_id: int | None) -> None:
+    if categoria_id is not None and await db.get(Categoria, categoria_id) is None:
+        raise HTTPException(404, "Categoria não encontrada")
 
 
 @router.put("/materiais/{material_id}", response_model=MaterialOut)
@@ -124,15 +135,24 @@ async def editar_material(
     if not material.ativo:
         raise HTTPException(409, "Material desativado não pode ser editado. Reative-o primeiro.")
     duplicado = (await db.execute(
-        select(Material.id).where(Material.nome == payload.nome, Material.id != material_id)
+        select(Material.id).where(func.lower(Material.nome) == payload.nome.lower(), Material.id != material_id)
     )).first()
     if duplicado:
         raise HTTPException(409, "Já existe um material com esse nome")
+    await _validar_categoria(db, payload.categoria_id)
+    if payload.unidade.value != material.unidade:
+        # RN26: a unidade só pode mudar enquanto o material não tem histórico (senão «100 m» vira «100 un» no passado)
+        historico = (await db.execute(select(func.count()).select_from(MovimentacaoEstoque).where(MovimentacaoEstoque.material_id == material.id))).scalar_one() \
+            + (await db.execute(select(func.count()).select_from(Requisicao).where(Requisicao.material_id == material.id))).scalar_one()
+        if historico:
+            raise HTTPException(409, f"A unidade não pode ser trocada: este material já tem {historico} registro(s) de histórico em «{material.unidade}». "
+                                     "Cadastre um material novo com a outra unidade.")
     antes = {"nome": material.nome, "unidade": material.unidade, "estoque": material.quantidade_estoque,
              "estoque_critico": material.estoque_critico}
     delta = payload.quantidade_estoque - material.quantidade_estoque
     material.nome = payload.nome
     material.unidade = payload.unidade.value
+    material.categoria_id = payload.categoria_id
     material.quantidade_estoque = payload.quantidade_estoque
     material.estoque_critico = payload.estoque_critico
     if delta != 0:
@@ -275,6 +295,11 @@ async def atualizar_andamento(
 
 @router.post("/obras", response_model=ObraOut)
 async def criar_obra(payload: ObraCreate, db: AsyncSession = Depends(get_db), usuario: Usuario = Depends(somente_gestor)):
+    # RN27: não pode haver duas obras com o mesmo nome na mesma cidade (sem diferenciar maiúsculas/minúsculas)
+    repetida = (await db.execute(select(Obra.id).where(
+        func.lower(Obra.nome) == payload.nome.lower(), func.lower(Obra.cidade) == payload.cidade.lower()))).first()
+    if repetida:
+        raise HTTPException(409, "Já existe uma obra com esse nome nesta cidade")
     obra = Obra(**payload.model_dump())
     db.add(obra)
     await db.flush()
@@ -331,6 +356,7 @@ async def criar_requisicao(
         raise HTTPException(404, "Material não encontrado")
     if not material.ativo:
         raise HTTPException(409, "Material desativado não aceita novos pedidos")
+    exigir_quantidade_da_unidade(material.unidade, payload.quantidade_solicitada, "Quantidade solicitada")
 
     requisicao = Requisicao(
         obra_id=payload.obra_id,
@@ -377,6 +403,7 @@ async def criar_pedido(
             raise HTTPException(404, f"Material {item.material_id} não encontrado")
         if not material.ativo:
             raise HTTPException(409, f"O material {material.nome} está desativado e não aceita novos pedidos")
+        exigir_quantidade_da_unidade(material.unidade, item.quantidade_solicitada, f"Quantidade de {material.nome}")
 
     pedido_id = str(uuid.uuid4())
     requisicoes = [

@@ -3,9 +3,10 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 
 from app.models import Perfil, StatusRequisicao
+from app.services.regras import UNIDADES_INTEIRAS, eh_inteira, mensagem_inteira
 
 
 # Quantidade exata (NUMERIC 14,3 no banco). No JSON sai como NÚMERO (não texto): com no máximo 14 dígitos
@@ -46,6 +47,24 @@ class MaterialCreate(BaseModel):
     unidade: Unidade = Unidade.UNIDADE
     quantidade_estoque: Decimal = Field(ge=0, **QtdIn)
     estoque_critico: Decimal = Field(default=Decimal(0), ge=0, **QtdIn)
+    categoria_id: int | None = None
+
+    @field_validator("nome")
+    @classmethod
+    def _nome_sem_espacos_nas_pontas(cls, v: str):
+        v = v.strip()
+        if not v:
+            raise ValueError("deve ter pelo menos 1 caractere")
+        return v
+
+    @model_validator(mode="after")
+    def _unidade_inteira(self):
+        # RN25: un, cx, rolo, barra, pç e par só aceitam inteiros
+        if self.unidade.value in UNIDADES_INTEIRAS:
+            for campo, rotulo in (("quantidade_estoque", "Quantidade em estoque"), ("estoque_critico", "Estoque crítico")):
+                if not eh_inteira(getattr(self, campo)):
+                    raise ValueError(mensagem_inteira(self.unidade.value, rotulo))
+        return self
 
 
 class MaterialOut(BaseModel):
@@ -57,6 +76,8 @@ class MaterialOut(BaseModel):
     estoque_critico: Qtd
     ativo: bool = True
     desativado_em: datetime | None = None
+    categoria_id: int | None = None
+    categoria_nome: str | None = None
 
 
 class ObraCreate(BaseModel):
@@ -65,6 +86,36 @@ class ObraCreate(BaseModel):
     prazo_entrega: datetime | None = None
     parada_por_falta_material: bool = False
     nivel_prioridade: int = Field(default=5, ge=1, le=5)
+    cliente: str | None = Field(default=None, max_length=120)
+    responsavel: str | None = Field(default=None, max_length=120)
+    data_inicio: datetime | None = None
+
+    @field_validator("nome", "cidade")
+    @classmethod
+    def _sem_espacos_nas_pontas(cls, v: str):
+        v = v.strip()
+        if not v:
+            raise ValueError("deve ter pelo menos 1 caractere")
+        return v
+
+    @field_validator("cliente", "responsavel")
+    @classmethod
+    def _opcional_vazio_vira_nulo(cls, v: str | None):
+        v = v.strip() if v else v
+        return v or None
+
+    @model_validator(mode="after")
+    def _inicio_antes_do_prazo(self):
+        if self.data_inicio and self.prazo_entrega and self.data_inicio > self.prazo_entrega:
+            raise ValueError("a data de início não pode ser depois do prazo de entrega")
+        return self
+
+    @field_validator("data_inicio")
+    @classmethod
+    def _inicio_naive_utc(cls, v: datetime | None):
+        if v is not None and v.tzinfo is not None:
+            v = v.astimezone(timezone.utc).replace(tzinfo=None)
+        return v
 
     @field_validator("prazo_entrega")
     @classmethod
@@ -89,6 +140,27 @@ class ObraOut(BaseModel):
     finalizada_em: datetime | None
     ativo: bool = True
     desativado_em: datetime | None = None
+    cliente: str | None = None
+    responsavel: str | None = None
+    data_inicio: datetime | None = None
+
+
+class CategoriaCreate(BaseModel):
+    nome: str = Field(min_length=1, max_length=80)
+
+    @field_validator("nome")
+    @classmethod
+    def _nome_sem_espacos_nas_pontas(cls, v: str):
+        v = v.strip()
+        if not v:
+            raise ValueError("deve ter pelo menos 1 caractere")
+        return v
+
+
+class CategoriaOut(BaseModel):
+    id: int
+    nome: str
+    materiais: int = 0           # materiais ativos nesta categoria
 
 
 class AtivoUpdate(BaseModel):
@@ -165,7 +237,7 @@ class DashboardOut(BaseModel):
 def _validar_senha(v: str) -> str:
     # bcrypt só considera os 72 primeiros bytes; recusamos em vez de truncar em silêncio
     if len(v.encode("utf-8")) > 72:
-        raise ValueError("A senha pode ter no máximo 72 bytes")
+        raise ValueError("deve ter no máximo 72 bytes")
     return v
 
 

@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import JSON, String, Integer, ForeignKey, DateTime, Enum, Index, Numeric, Text, func, true
+from sqlalchemy import JSON, String, Integer, ForeignKey, DateTime, Enum, Index, Numeric, Text, func, text, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -72,6 +72,16 @@ class Usuario(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class Categoria(Base):
+    """Categoria de material (RF06). O nome é único sem diferenciar maiúsculas/minúsculas (índice em lower(nome))."""
+    __tablename__ = "categorias"
+    __table_args__ = (Index("ix_categorias_nome_lower", func.lower(text("nome")), unique=True),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=_agora)
+
+
 class Material(Base):
     __tablename__ = "materiais"
 
@@ -85,7 +95,14 @@ class Material(Base):
     ativo: Mapped[bool] = mapped_column(default=True, server_default=true())
     desativado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categorias.id"), nullable=True, index=True)
+    categoria: Mapped["Categoria | None"] = relationship(lazy="selectin")
+
     requisicoes: Mapped[list["Requisicao"]] = relationship(back_populates="material")
+
+    @property
+    def categoria_nome(self) -> str | None:
+        return self.categoria.nome if self.categoria is not None else None
 
 
 class Obra(Base):
@@ -105,6 +122,10 @@ class Obra(Base):
     finalizada_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     ativo: Mapped[bool] = mapped_column(default=True, server_default=true())
     desativado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # dados do contrato (RF10); todos opcionais
+    cliente: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    responsavel: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    data_inicio: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     requisicoes: Mapped[list["Requisicao"]] = relationship(back_populates="obra")
 

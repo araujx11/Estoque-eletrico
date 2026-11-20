@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from app.core.database import init_models
 from app.core.erros import registrar_tratadores
 from app.api.auth_routes import router as auth_router
+from app.api.busca_routes import router as busca_router
+from app.api.categorias_routes import router as categorias_router
 from app.api.diagnostico_routes import router as diagnostico_router
 from app.api.estoque_routes import router as estoque_router
 from app.api.relatorios import router as relatorios_router
@@ -53,6 +55,8 @@ app.include_router(router)
 app.include_router(estoque_router)
 app.include_router(diagnostico_router)
 app.include_router(relatorios_router)
+app.include_router(busca_router)
+app.include_router(categorias_router)
 
 FRONT_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
