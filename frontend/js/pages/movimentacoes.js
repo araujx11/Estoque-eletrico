@@ -1,4 +1,4 @@
-import {api, apiJson, atrasar, comBotao, esc, fmt, formJson, dataHora, paginador, qs, toast, $} from '../api.js';
+import {ajustarCampoQuantidade, api, apiJson, atrasar, baixarCsv, comBotao, esc, fmt, formJson, dataHora, paginador, qs, toast, $} from '../api.js';
 
 export const titulo = 'Movimentações';
 export const perfis = ['gestor', 'almoxarife'];
@@ -34,7 +34,8 @@ export async function montar(el, usuario, params) {
           <button class="full" type="submit">Registrar devolução</button>
         </form></section>
     </div>
-    <section><h2>Histórico</h2>
+    <section><div class="linha" style="margin-bottom:6px"><h2 class="grow" style="margin:0">Histórico</h2>
+        <button id="csv" type="button" class="sm">⬇ Exportar CSV</button></div>
       <div class="filtros">
         <label>Material<select id="fMaterial"><option value="">Todos</option></select></label>
         <label>Tipo<select id="fTipo"><option value="">Todos</option>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -42,6 +43,13 @@ export async function montar(el, usuario, params) {
         <label>Busca<input id="fBusca" type="search" placeholder="material ou observação"></label>
       </div>
       <div class="tw"><table id="tab"></table></div><div id="pag"></div></section>`;
+
+  const filtrosAtuais = () => ({material_id: $('#fMaterial', el).value, tipo: $('#fTipo', el).value, de: $('#fDe', el).value,
+    ate: $('#fAte', el).value, busca: $('#fBusca', el).value.trim()});
+  $('#csv', el).onclick = async () => {
+    try { await baixarCsv('/movimentacoes', filtrosAtuais(), 'movimentacoes'); toast('CSV gerado com os filtros atuais', 'ok'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
 
   async function carregar() {
     const r = await api('/movimentacoes' + qs({
@@ -77,7 +85,15 @@ export async function montar(el, usuario, params) {
     });
   }
 
-  const selecionarMaterial = id => el.querySelectorAll('.selMat').forEach(s => { if (id) s.value = id; });
+  const selecionarMaterial = id => { el.querySelectorAll('.selMat').forEach(s => { if (id) s.value = id; }); ajustarPassos(); };
+  // RN25: cada formulário acompanha a unidade do material escolhido (inteira ou fracionável)
+  function ajustarPassos() {
+    for (const f of el.querySelectorAll('#fEntrada, #fAjuste, #fDevolucao')) {
+      const m = materiais.find(x => x.id === Number(f.material_id.value));
+      ajustarCampoQuantidade(f.quantidade, m?.unidade, null);
+    }
+  }
+  el.querySelectorAll('.selMat').forEach(s => s.addEventListener('change', ajustarPassos));
   materiais = await api('/materiais');
   const obras = await api('/obras');
   $('#selObraDev', el).insertAdjacentHTML('beforeend', obras.map(o => `<option value="${o.id}">${esc(o.nome)} — ${esc(o.cidade)}</option>`).join(''));
@@ -88,5 +104,15 @@ export async function montar(el, usuario, params) {
   // vindo do alerta do dashboard: #/movimentacoes?entrada=ID
   const pre = params.get('entrada');
   if (pre) { selecionarMaterial(pre); $('#secEntrada', el).scrollIntoView(); $('#fEntrada [name=quantidade]', el).focus(); }
+  // vindo de Requisições (atalho «Devolver»): #/movimentacoes?devolucao=MATERIAL&obra=OBRA
+  const preDev = params.get('devolucao');
+  if (preDev) {
+    $('#fDevolucao [name=material_id]', el).value = preDev;
+    if (params.get('obra')) $('#selObraDev', el).value = params.get('obra');
+    $('#secDevolucao', el).scrollIntoView(); $('#fDevolucao [name=quantidade]', el).focus();
+  }
+  ajustarPassos();
+  if (params.get('tipo')) $('#fTipo', el).value = params.get('tipo');                // vindo do Dashboard: #/movimentacoes?tipo=devolucao
+  if (params.get('material')) $('#fMaterial', el).value = params.get('material');   // vindo da Busca: #/movimentacoes?material=ID
   await carregar();
 }

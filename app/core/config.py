@@ -14,6 +14,9 @@ SECRET_KEY_PADRAO = "dev-only-secret-key-troque-no-env-0123456789"
 
 SECRET_KEY = os.getenv("SECRET_KEY", SECRET_KEY_PADRAO)
 ALGORITHM = "HS256"
+
+# fuso do negócio em horas em relação ao UTC (Recife = -3, sem horário de verão); ver app/core/fuso.py
+FUSO_HORAS = int(os.getenv("FUSO_HORAS", "-3"))
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))
 
 # gestor criado automaticamente quando a tabela de usuários está vazia

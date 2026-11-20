@@ -78,6 +78,8 @@ tr.inativo td{opacity:.55}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;border-top:3px solid var(--bd)}
 .stat span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em;order:-1}
 .stat b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+a.stat.link{text-decoration:none;color:inherit;transition:transform .08s,box-shadow .08s} a.stat.link:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.cats{display:flex;flex-direction:column;gap:6px}.cat-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--bd);border-radius:8px}.cat-item .mut{margin-right:auto}
 .stat.pri{border-top-color:var(--pri)}
 .stat.alerta{border-top-color:var(--err);background:var(--errbg)} .stat.alerta b{color:var(--err)}
 .stat.pendente{border-top-color:var(--neu)} .stat.em_processamento{border-top-color:var(--info)} .stat.aprovada{border-top-color:var(--ok)}

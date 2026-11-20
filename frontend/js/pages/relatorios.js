@@ -5,12 +5,13 @@ export const perfis = ['gestor', 'almoxarife', 'engenheiro'];
 
 // cada relatório: endpoint, filtros que aceita e opções de agrupamento/ordenação
 const RELATORIOS = {
-  consumo: {nome: 'Consumo', rota: '/relatorios/consumo', filtros: ['periodo', 'obra', 'material', 'agrupar'], ordenar: 'quantidade',
+  consumo: {nome: 'Consumo', rota: '/relatorios/consumo', filtros: ['periodo', 'obra', 'material', 'categoria', 'agrupar'], ordenar: 'quantidade',
     agrupar: [['obra_material', 'Obra e material'], ['material', 'Por material'], ['obra', 'Por obra']]},
   periodo: {nome: 'Requisições por período', rota: '/relatorios/requisicoes-por-periodo', filtros: ['periodo', 'obra', 'material', 'agrupar'], ordenar: null,
     agrupar: [['dia', 'Por dia'], ['semana', 'Por semana']]},
-  critico: {nome: 'Estoque crítico', rota: '/relatorios/estoque-critico', filtros: ['busca'], ordenar: 'percentual'},
+  critico: {nome: 'Estoque crítico', rota: '/relatorios/estoque-critico', filtros: ['busca', 'categoria'], ordenar: 'percentual'},
   taxa: {nome: 'Taxa de atendimento', rota: '/relatorios/taxa-atendimento', filtros: ['periodo', 'obra', 'material'], ordenar: 'deficit'},
+  movimentacoes: {nome: 'Movimentações de estoque', rota: '/relatorios/movimentacoes', filtros: ['periodo', 'material', 'busca'], ordenar: 'movimentacoes', soGestorAlmox: true},
   desempenho: {nome: 'Desempenho do processamento', rota: '/relatorios/desempenho', filtros: ['periodo'], ordenar: 'processadas', soGestorAlmox: true},
 };
 const NOMES_RESUMO = {
@@ -19,17 +20,21 @@ const NOMES_RESUMO = {
   processadas: 'Processadas', espera_media_s: 'Espera média (s)', espera_p50_s: 'Espera p50 (s)', espera_p95_s: 'Espera p95 (s)', espera_max_s: 'Espera máx. (s)',
 };
 
-export async function montar(el, usuario) {
+const r2 = k => RELATORIOS[k].filtros.includes('periodo')
+  ? (k === 'movimentacoes' ? 'O período considera a data da movimentação.' : 'O período considera a data de criação do pedido.') : '';
+
+export async function montar(el, usuario, params = new URLSearchParams()) {
   const eng = usuario.perfil === 'engenheiro';
   const abas = Object.entries(RELATORIOS).filter(([, r]) => !(r.soGestorAlmox && eng));
-  let atual = abas[0][0], pagina = 1, ultimaConsulta = null;
+  let atual = abas.find(([k]) => k === params.get('aba'))?.[0] ?? abas[0][0], pagina = 1, ultimaConsulta = null;   // #/relatorios?aba=taxa
+  let categorias = [];
   let obras = [], materiais = [];
 
   el.innerHTML = `<h1 class="pagina-titulo">Relatórios</h1>
     <section><div class="tabs" id="abas">${abas.map(([k, r]) => `<button type="button" data-k="${k}">${r.nome}</button>`).join('')}</div>
       <div class="filtros" id="filtros"></div>
       <div class="linha" style="margin-bottom:10px"><button id="csv" type="button" class="sm">⬇ Exportar CSV</button>
-        <span class="mut">O período considera a data de criação do pedido.</span></div>
+        <span class="mut" id="dicaPeriodo"></span></div>
       <div id="resumo" class="resumo-box"></div>
       <div class="tw"><table id="tab"></table></div><div id="pag"></div></section>`;
 
@@ -41,6 +46,7 @@ export async function montar(el, usuario) {
     if (r.filtros.includes('periodo')) partes.push(`<label>De<input data-f="de" type="date"></label><label>Até<input data-f="ate" type="date"></label>`);
     if (r.filtros.includes('obra') && !eng) partes.push(`<label>Obra<select data-f="obra_id">${opcoes(obras, 'Todas')}</select></label>`);
     if (r.filtros.includes('material')) partes.push(`<label>Material<select data-f="material_id">${opcoes(materiais, 'Todos')}</select></label>`);
+    if (r.filtros.includes('categoria')) partes.push(`<label>Categoria<select data-f="categoria_id"><option value="">Todas</option><option value="0">Sem categoria</option>${categorias.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></label>`);
     if (r.agrupar) partes.push(`<label>Agrupar<select data-f="agrupar">${r.agrupar.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>`);
     if (r.filtros.includes('busca')) partes.push(`<label>Buscar material<input data-f="busca" type="search"></label>`);
     el.querySelector('#filtros').innerHTML = partes.join('');
@@ -68,6 +74,7 @@ export async function montar(el, usuario) {
     atual = k; pagina = 1;
     el.querySelectorAll('#abas button').forEach(b => b.classList.toggle('ativa', b.dataset.k === k));
     desenharFiltros(); carregar();
+    el.querySelector('#dicaPeriodo').textContent = r2(k);
   }
   el.querySelector('#abas').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) escolher(b.dataset.k); });
   el.querySelector('#csv').onclick = async () => {
@@ -75,6 +82,6 @@ export async function montar(el, usuario) {
     catch (e) { toast(e.message, 'err'); }
   };
 
-  [obras, materiais] = await Promise.all([eng ? Promise.resolve([]) : api('/obras'), api('/materiais')]);
+  [obras, materiais, categorias] = await Promise.all([eng ? Promise.resolve([]) : api('/obras'), api('/materiais'), api('/categorias')]);
   escolher(atual);
 }

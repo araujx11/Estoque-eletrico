@@ -166,9 +166,9 @@ async def test_csv_usa_virgula_decimal_e_protege_contra_formula(client, contas, 
     await _dados(contas, SessionTeste)
     r = await client.get("/relatorios/estoque-critico", headers=contas["gestor"], params={"formato": "csv"})
     linhas = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
-    assert linhas[0] == ["Material", "Unidade", "Estoque atual", "Estoque crítico", "Falta para o crítico", "% do crítico", "Situação"]
+    assert linhas[0] == ["Material", "Categoria", "Unidade", "Estoque atual", "Estoque crítico", "Falta para o crítico", "% do crítico", "Situação"]
     por_nome = {l[0]: l for l in linhas[1:]}
-    assert por_nome["Fita"] == ["Fita", "rolo", "1,5", "3", "1,5", "50,0", "Abaixo do crítico"]    # vírgula decimal
+    assert por_nome["Fita"] == ["Fita", "Sem categoria", "rolo", "1,5", "3", "1,5", "50,0", "Abaixo do crítico"]    # vírgula decimal
     assert "'=SOMA(A1)" in por_nome                                                                   # fórmula neutralizada
 
 

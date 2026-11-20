@@ -6,6 +6,8 @@ from decimal import Decimal
 
 from fastapi.responses import Response
 
+from app.core.fuso import utc_para_local
+
 _PERIGOSOS = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -15,7 +17,9 @@ def _celula(valor, tipo: str) -> str:
     if isinstance(valor, bool):
         return "Sim" if valor else "Não"
     if isinstance(valor, datetime):
-        return valor.strftime("%d/%m/%Y" if tipo == "data" else "%d/%m/%Y %H:%M")
+        if tipo == "data":                        # dia já calculado no fuso do negócio (ex.: date_trunc dos relatórios)
+            return valor.strftime("%d/%m/%Y")
+        return utc_para_local(valor).strftime("%d/%m/%Y %H:%M")   # o banco guarda UTC; o arquivo mostra o horário do negócio (achado 9)
     if isinstance(valor, date):
         return valor.strftime("%d/%m/%Y")
     if isinstance(valor, (float, Decimal)):

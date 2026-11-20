@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.estoque_routes import intervalo
 from app.core.auth import exigir_perfis, get_current_user
 from app.core.database import get_db
-from app.models import Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusRequisicao as S, TipoMovimentacao, Usuario
+from app.core.fuso import coluna_local, hoje_local, inicio_do_dia_em_utc
+from app.models import Categoria, Material, MovimentacaoEstoque, Obra, Perfil, Requisicao, StatusRequisicao as S, TipoMovimentacao, Usuario
 from app.schemas import ColunaOut, TabelaOut
 from app.services.csv_export import resposta_csv
 from app.services.fila_service import fila_global
@@ -100,6 +101,7 @@ async def relatorio_consumo(
     agrupar: Literal["obra_material", "material", "obra"] = "obra_material",
     de: date | None = None, ate: date | None = None,
     obra_id: int | None = None, material_id: int | None = None, status: S | None = None,
+    categoria_id: int | None = Query(default=None, description="só materiais desta categoria (0 = sem categoria)"),
     ordenar: str = "quantidade", direcao: Direcao = "desc",
     pagina: int = Query(default=1, ge=1), tamanho: int = Query(default=20, ge=1, le=200),
     formato: Formato = "json",
@@ -158,6 +160,8 @@ async def relatorio_consumo(
         mapa = {"quantidade": n, "requisicoes": n, "obra": Obra.nome}
 
     q = _filtrar(q, de, ate, obra_id, material_id)
+    if categoria_id is not None:
+        q = q.where(Material.categoria_id.is_(None) if categoria_id == 0 else Material.categoria_id == categoria_id)
     q = q.where(Requisicao.status == status) if status else q.where(Requisicao.status.in_((S.APROVADA, S.PARCIAL)))
     return await _tabela(db, "Consumo no período", colunas, q, _ordem(mapa, ordenar, direcao, list(mapa.values())[-1]),
                          pagina, tamanho, formato, "consumo")
@@ -166,7 +170,7 @@ async def relatorio_consumo(
 # ---------------------------------------------------------------- 2) requisições por período
 
 def _serie(de, ate, obra_id, material_id, agrupar: str):
-    periodo = func.date_trunc("day" if agrupar == "dia" else "week", Requisicao.criado_em)
+    periodo = func.date_trunc("day" if agrupar == "dia" else "week", coluna_local(Requisicao.criado_em))
     cont = lambda st: func.count().filter(Requisicao.status == st)  # noqa: E731
     q = select(periodo.label("periodo"), func.count().label("total"),
                *[cont(st).label(st.value) for st in S]).group_by(periodo)
@@ -205,6 +209,7 @@ async def relatorio_por_periodo(
 @router.get("/relatorios/estoque-critico", response_model=TabelaOut)
 async def relatorio_estoque_critico(
     busca: str | None = Query(default=None, max_length=100),
+    categoria_id: int | None = Query(default=None, description="só esta categoria (0 = sem categoria)"),
     ordenar: str = "percentual", direcao: Direcao = "asc",
     pagina: int = Query(default=1, ge=1), tamanho: int = Query(default=20, ge=1, le=200),
     formato: Formato = "json",
@@ -216,13 +221,16 @@ async def relatorio_estoque_critico(
     situacao = case((Material.quantidade_estoque <= 0, "Zerado"),
                     (Material.quantidade_estoque < Material.estoque_critico, "Abaixo do crítico"),
                     else_="No limite do crítico")
-    q = select(Material.nome.label("material"), Material.unidade.label("unidade"),
+    q = select(Material.nome.label("material"), func.coalesce(Categoria.nome, "Sem categoria").label("categoria"), Material.unidade.label("unidade"),
                Material.quantidade_estoque.label("estoque"), Material.estoque_critico.label("critico"),
                falta.label("falta_para_critico"), pct.label("percentual_do_critico"), situacao.label("situacao")
+               ).select_from(Material).outerjoin(Categoria, Categoria.id == Material.categoria_id
                ).where(Material.ativo, Material.quantidade_estoque <= Material.estoque_critico)
     if busca:
         q = q.where(Material.nome.ilike(f"%{busca.strip()}%"))
-    colunas = [ColunaOut(chave="material", titulo="Material"), ColunaOut(chave="unidade", titulo="Unidade"),
+    if categoria_id is not None:
+        q = q.where(Material.categoria_id.is_(None) if categoria_id == 0 else Material.categoria_id == categoria_id)
+    colunas = [ColunaOut(chave="material", titulo="Material"), ColunaOut(chave="categoria", titulo="Categoria"), ColunaOut(chave="unidade", titulo="Unidade"),
                ColunaOut(chave="estoque", titulo="Estoque atual", tipo="numero"),
                ColunaOut(chave="critico", titulo="Estoque crítico", tipo="numero"),
                ColunaOut(chave="falta_para_critico", titulo="Falta para o crítico", tipo="numero"),
@@ -324,6 +332,50 @@ async def relatorio_desempenho(
 
 # ---------------------------------------------------------------- dashboard completo
 
+# ---------------------------------------------------------------- 6) movimentações de estoque
+
+@router.get("/relatorios/movimentacoes", response_model=TabelaOut)
+async def relatorio_movimentacoes(
+    de: date | None = None, ate: date | None = None,
+    material_id: int | None = None,
+    busca: str | None = Query(default=None, max_length=100),
+    ordenar: str = "movimentacoes", direcao: Direcao = "desc",
+    pagina: int = Query(default=1, ge=1), tamanho: int = Query(default=20, ge=1, le=200),
+    formato: Formato = "json",
+    db: AsyncSession = Depends(get_db), _: Usuario = Depends(gestor_ou_almoxarife),
+):
+    """Livro-razão consolidado por material no período: entradas, saídas, devoluções e ajustes (RF20)."""
+    M = MovimentacaoEstoque
+    soma = lambda tipo: func.coalesce(func.sum(M.quantidade).filter(M.tipo == tipo), 0)  # noqa: E731
+    entradas, saidas = soma(TipoMovimentacao.ENTRADA), soma(TipoMovimentacao.SAIDA)
+    devolucoes, ajustes = soma(TipoMovimentacao.DEVOLUCAO), soma(TipoMovimentacao.AJUSTE)
+    n = func.count(M.id)
+    q = (select(Material.nome.label("material"), Material.unidade.label("unidade"),
+                entradas.label("entradas"), saidas.label("saidas"), devolucoes.label("devolucoes"),
+                ajustes.label("ajustes"), (entradas - saidas + devolucoes + ajustes).label("variacao_liquida"),
+                n.label("movimentacoes"), Material.quantidade_estoque.label("estoque_atual"))
+         .select_from(M).join(Material, Material.id == M.material_id)
+         .group_by(Material.id, Material.nome, Material.unidade, Material.quantidade_estoque))
+    ini, fim = intervalo(de, ate)
+    if ini:
+        q = q.where(M.criado_em >= ini)
+    if fim:
+        q = q.where(M.criado_em < fim)
+    if material_id is not None:
+        q = q.where(M.material_id == material_id)
+    if busca:
+        q = q.where(Material.nome.ilike(f"%{busca.strip()}%"))
+    colunas = [ColunaOut(chave="material", titulo="Material"), ColunaOut(chave="unidade", titulo="Unidade"),
+               ColunaOut(chave="entradas", titulo="Entradas", tipo="numero"), ColunaOut(chave="saidas", titulo="Saídas", tipo="numero"),
+               ColunaOut(chave="devolucoes", titulo="Devoluções", tipo="numero"), ColunaOut(chave="ajustes", titulo="Ajustes", tipo="numero"),
+               ColunaOut(chave="variacao_liquida", titulo="Variação líquida", tipo="numero"),
+               ColunaOut(chave="movimentacoes", titulo="Movimentações", tipo="inteiro"),
+               ColunaOut(chave="estoque_atual", titulo="Estoque atual", tipo="numero")]
+    mapa = {"movimentacoes": n, "material": Material.nome, "entradas": entradas, "saidas": saidas, "devolucoes": devolucoes}
+    return await _tabela(db, "Movimentações de estoque por material", colunas, q, _ordem(mapa, ordenar, direcao, Material.nome),
+                         pagina, tamanho, formato, "movimentacoes-por-material")
+
+
 @router.get("/dashboard/completo")
 async def dashboard_completo(
     periodo: Literal["7", "30", "todos"] = "30",
@@ -332,7 +384,7 @@ async def dashboard_completo(
     """Tudo o que a tela inicial precisa em uma chamada. Engenheiro: só a própria obra."""
     eng = usuario.perfil == Perfil.ENGENHEIRO
     obra_id = _escopo_obra(usuario, None)
-    hoje = datetime.now(timezone.utc).date()   # os timestamps do projeto são UTC naive: o "dia" também é UTC
+    hoje = hoje_local()   # os horários ficam em UTC; o «dia» do usuário é o do fuso do negócio (achado 9)
     de = hoje - timedelta(days=int(periodo) - 1) if periodo != "todos" else None
     cont = lambda st: func.count().filter(Requisicao.status == st)  # noqa: E731
 
@@ -352,7 +404,7 @@ async def dashboard_completo(
     incompletas = por_status["parcial"] + por_status["negada"]
 
     # requisições por dia (preenche dias sem pedidos com zero quando o período é fixo)
-    dia = func.date_trunc("day", Requisicao.criado_em)
+    dia = func.date_trunc("day", coluna_local(Requisicao.criado_em))
     linhas = (await db.execute(_filtrar(select(dia, func.count()).group_by(dia).order_by(dia), de, None, obra_id))).all()
     contagem = {d.date(): n for d, n in linhas}
     if de:
@@ -393,12 +445,30 @@ async def dashboard_completo(
                                        .join(dem, dem.c.mid == Material.id)
                                        .where(Material.ativo, dem.c.d > Material.quantidade_estoque))).scalar_one()
 
+    # movimentações do período por tipo e atividade recente (livro-razão): só gestor/almoxarife
+    mov_por_tipo, recentes = None, None
+    if not eng:
+        M = MovimentacaoEstoque
+        q_tipo = select(M.tipo, func.count()).group_by(M.tipo)
+        if de:
+            q_tipo = q_tipo.where(M.criado_em >= inicio_do_dia_em_utc(de))
+        mov_por_tipo = {t.value: 0 for t in TipoMovimentacao}
+        for t, c_ in (await db.execute(q_tipo)).all():
+            mov_por_tipo[t.value] = c_
+        recentes = [{"quando": q_, "material": m_, "unidade": u_, "tipo": t_.value, "quantidade": float(qt), "responsavel": r_}
+                    for q_, m_, u_, t_, qt, r_ in (await db.execute(
+                        select(M.criado_em, Material.nome, Material.unidade, M.tipo, M.quantidade, Usuario.nome)
+                        .join(Material, Material.id == M.material_id).outerjoin(Usuario, Usuario.id == M.usuario_id)
+                        .order_by(M.criado_em.desc(), M.id.desc()).limit(8))).all()]
+
     return {
         "periodo": periodo, "de": de.isoformat() if de else None,
+        "movimentacoes_por_tipo": mov_por_tipo, "atividade_recente": recentes,
         "cards": {"total_materiais": total_mat, "materiais_alerta": alerta, "requisicoes_abertas": abertas,
                   "taxa_atendimento_pct": taxa, "materiais_em_deficit": em_deficit,
                   "requisicoes_incompletas_periodo": incompletas,
-                  "fila_pendente": None if eng else fila_global.tamanho()},   # fila global: só gestor/almoxarife
+                  "fila_pendente": None if eng else fila_global.tamanho(),
+                  "devolucoes_periodo": None if mov_por_tipo is None else mov_por_tipo["devolucao"]},   # fila global: só gestor/almoxarife
         "por_dia": por_dia, "por_status": por_status, "top_materiais": top, "consumo_por_obra": por_obra,
         "alertas": alertas,
     }

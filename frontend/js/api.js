@@ -105,9 +105,22 @@ export async function comBotao(botao, fn) {
   try { return await fn(); } finally { if (botao) botao.disabled = false; }
 }
 
+// RN25: estas unidades só aceitam quantidades inteiras (o servidor confirma em /unidades; esta lista é o padrão)
+let INTEIRAS = new Set(['un', 'cx', 'rolo', 'barra', 'pç', 'par']);
+export const ehInteira = unidade => INTEIRAS.has(unidade);
+// ajusta o campo de quantidade à unidade: inteira -> passo 1 e dica; fracionável -> qualquer valor (até 3 casas)
+export function ajustarCampoQuantidade(input, unidade, minimo = null) {
+  if (!input) return;
+  const inteira = ehInteira(unidade);
+  input.step = inteira ? '1' : 'any';
+  if (minimo !== null) input.min = inteira ? Math.max(1, Math.ceil(minimo)) : minimo;
+  input.title = inteira ? `A unidade «${unidade}» só aceita quantidades inteiras` : '';
+}
+
 export async function carregarUnidades(select) {
   try {
     const us = await api('/unidades');
+    INTEIRAS = new Set(us.filter(u => u.inteira).map(u => u.valor));
     select.innerHTML = us.map(u => `<option value="${esc(u.valor)}">${esc(u.valor)} — ${esc(u.descricao)}</option>`).join('');
   } catch { /* o formulário continua utilizável sem as descrições */ }
 }

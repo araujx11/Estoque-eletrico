@@ -1,13 +1,14 @@
-import {api, apiJson, comBotao, esc, fmt, hora, dataHora, toast, $, $$, STATUS} from '../api.js';
+import {ajustarCampoQuantidade, api, apiJson, comBotao, esc, fmt, hora, dataHora, toast, $, $$, STATUS} from '../api.js';
 
 export const titulo = 'Requisições';
 export const perfis = ['gestor', 'almoxarife', 'engenheiro'];
 
 const POLL_MS = 3000;
 
-export async function montar(el, usuario) {
+export async function montar(el, usuario, params = new URLSearchParams()) {
+  const podeDevolver = usuario.perfil !== 'engenheiro';
   const podePedir = usuario.perfil !== 'almoxarife';
-  let materiais = [], obras = [], reqs = [], ultimo = {}, primeira = true;
+  let materiais = [], obras = [], reqs = [], ultimo = {}, primeira = true, primeiraCarga = true;
 
   el.innerHTML = `<h1 class="pagina-titulo">Requisições</h1>
     ${podePedir ? `<section><h2>Nova requisição</h2>
@@ -40,14 +41,15 @@ export async function montar(el, usuario) {
     const itens = reqs.filter(r => (!filtro || r.status === filtro) && (!obraSel || String(r.obra_id) === obraSel)
       && (!termo || `${nomeObra(r.obra_id)} ${matDe(r.material_id)?.nome ?? ''} ${r.worker_id ?? ''}`.toLowerCase().includes(termo))).slice(0, 100);
     $('#tab', el).innerHTML = itens.length
-      ? `<tr><th>Status</th><th>Pedido</th><th>Obra</th><th>Material</th><th>Solicitado</th><th>Atendido</th><th>Worker</th><th>Criado</th><th>Processado</th></tr>` +
+      ? `<tr><th>Status</th><th>Pedido</th><th>Obra</th><th>Material</th><th>Solicitado</th><th>Atendido</th><th>Worker</th><th>Criado</th><th>Processado</th>${podeDevolver ? '<th></th>' : ''}</tr>` +
         itens.map(r => {
           const m = matDe(r.material_id), un = m?.unidade ?? '';
           return `<tr><td><span class="badge s-${r.status}">${STATUS[r.status]}</span></td>
             <td class="pedido">${r.pedido_id ? '#' + r.pedido_id.slice(0, 6) : '—'}</td>
             <td>${esc(nomeObra(r.obra_id))}</td><td>${esc(m?.nome ?? '#' + r.material_id)}</td>
             <td>${fmt(r.quantidade_solicitada)} ${esc(un)}</td><td>${fmt(r.quantidade_atendida)} ${esc(un)}</td>
-            <td>${esc(r.worker_id ?? '—')}</td><td>${dataHora(r.criado_em)}</td><td>${hora(r.processado_em)}</td></tr>`;
+            <td>${esc(r.worker_id ?? '—')}</td><td>${dataHora(r.criado_em)}</td><td>${hora(r.processado_em)}</td>
+            ${podeDevolver ? `<td>${r.quantidade_atendida > 0 ? `<a class="btnlink" href="#/movimentacoes?devolucao=${r.material_id}&obra=${r.obra_id}" title="Registrar devolução deste material para a obra">↩️ Devolver</a>` : ''}</td>` : ''}</tr>`;
         }).join('')
       : '<tr><td class="empty">Nenhuma requisição.</td></tr>';
   }
@@ -94,6 +96,7 @@ export async function montar(el, usuario) {
       if (atual && livres.some(m => String(m.id) === atual)) sel.value = atual;
       const m = matDe(Number(sel.value));
       l.querySelector('.un').textContent = m?.unidade ?? '';
+      ajustarCampoQuantidade(l.querySelector('.qtd'), m?.unidade, 0.001);
       l.querySelector('.hint').textContent = m ? `Disponível: ${fmt(m.quantidade_estoque)} ${m.unidade}` : '';
       l.querySelector('.rm').style.visibility = linhas.length > 1 ? 'visible' : 'hidden';
     });
@@ -125,8 +128,11 @@ export async function montar(el, usuario) {
       [materiais, obras, reqs] = await Promise.all([api('/materiais'), api('/obras'), api('/requisicoes')]);
       if ($('#filtroObra', el).options.length === 1) {   // preenche o filtro de obra uma única vez
         $('#filtroObra', el).insertAdjacentHTML('beforeend', obras.map(o => `<option value="${o.id}">${esc(o.nome)}</option>`).join(''));
+        if (params.get('obra')) $('#filtroObra', el).value = params.get('obra');   // vindo de Obras: #/requisicoes?obra=ID
       }
       renderObras(); syncItens(); renderTabela(); avisarMudancas();
+      if (primeiraCarga && params.get('status')) { $('#filtro', el).value = params.get('status'); renderTabela(); }
+      primeiraCarga = false;
     } catch (e) { /* falha momentânea de rede: tenta de novo no próximo ciclo */ }
   }
 

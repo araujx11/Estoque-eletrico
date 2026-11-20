@@ -24,6 +24,11 @@ ROTULOS = {
     "descricao_andamento": "Descrição do andamento", "observacao": "Motivo / observação",
     "periodo": "Período", "pagina": "Página", "tamanho": "Tamanho da página", "formato": "Formato", "agrupar": "Agrupamento",
     "ordenar": "Ordenação", "busca": "Busca", "de": "Data inicial", "ate": "Data final",
+    "acao": "Ação", "categoria_id": "Categoria", "cliente": "Cliente", "data_inicio": "Data de início", "direcao": "Direção da ordenação",
+    "entidade": "Entidade", "entidade_id": "Código do registro", "finalizada": "Obra finalizada", "incluir_inativos": "Incluir desativados",
+    "limite": "Limite de resultados", "parada_por_falta_material": "Obra parada por falta de material", "q": "Texto da busca",
+    "requisicao_id": "Requisição", "responsavel": "Responsável", "somente_criticos": "Só críticos", "status": "Status", "tipo": "Tipo",
+    "usuario_id": "Usuário",
 }
 
 TEXTOS_HTTP = {

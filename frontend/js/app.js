@@ -9,9 +9,10 @@ import * as diagnostico from './pages/diagnostico.js';
 import * as movimentacoes from './pages/movimentacoes.js';
 import * as relatorios from './pages/relatorios.js';
 import * as auditoria from './pages/auditoria.js';
+import * as busca from './pages/busca.js';
 
 // a ordem aqui é a ordem do menu
-const ROTAS = {dashboard, diagnostico, materiais, movimentacoes, obras, requisicoes, relatorios, usuarios, auditoria};
+const ROTAS = {dashboard, busca, diagnostico, materiais, movimentacoes, obras, requisicoes, relatorios, usuarios, auditoria};
 let limpar = null, navegacao = 0;
 
 async function iniciar() {
@@ -41,6 +42,7 @@ async function iniciar() {
     const rota = permitidas.find(([r]) => r === id) ? id : 'dashboard';
     if (id !== rota) return (location.hash = '#/' + rota);
     limpar?.(); limpar = null;
+    document.title = `${ROTAS[rota].titulo} — ElectroStock`;   // o título da aba identifica a tela aberta
     $('#side').classList.remove('aberto');
     for (const a of document.querySelectorAll('#menu a')) a.classList.toggle('ativo', a.dataset.rota === rota);
     // container novo por página: os listeners da página anterior vão embora junto com ele
