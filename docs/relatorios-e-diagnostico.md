@@ -115,7 +115,7 @@ Editar um material pela tela **não altera o saldo**; para mudá-lo use Entrada 
 
 Todos aceitam `de`/`ate` (datas inclusivas), `obra_id`, `material_id`, `status` quando fazem sentido, `ordenar`/`direcao`,
 paginação (`pagina`, `tamanho`) e `formato=csv`. Os totais são calculados no banco (`GROUP BY`, `SUM`, `COUNT`, `percentile_cont`).
-**O período filtra pela data de criação do pedido** e as datas são **UTC** (como o resto do sistema).
+**O período filtra pela data de criação do pedido** e as datas são as do **fuso do negócio** (`FUSO_HORAS`, padrão −3; RN29). O banco guarda UTC e a API converte nos filtros, nos agrupamentos por dia e nos CSVs.
 
 | Relatório | Endpoint | O que mostra | Quem |
 |---|---|---|---|
