@@ -1,0 +1,5090 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ElectroStock - Controle de Estoque Paralelo",
+    "description": "Motor de alocação de materiais para obras com processamento concorrente via fila + pool de workers, e consistência garantida por lock pessimista no PostgreSQL.",
+    "version": "1.0.0-rc1"
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "autenticação"
+        ],
+        "summary": "Entrar no sistema e obter o token",
+        "description": "Login por formulário (campo `username` = e-mail), compatível com o botão Authorize do Swagger.",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_login_auth_login_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "autenticação"
+        ],
+        "summary": "Dados do usuário logado",
+        "operationId": "me_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/usuarios": {
+      "get": {
+        "tags": [
+          "usuários"
+        ],
+        "summary": "Listar usuários",
+        "operationId": "listar_usuarios_usuarios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UsuarioOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Usuarios Usuarios Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "usuários"
+        ],
+        "summary": "Cadastrar usuário",
+        "operationId": "criar_usuario_usuarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/usuarios/{usuario_id}": {
+      "patch": {
+        "tags": [
+          "usuários"
+        ],
+        "summary": "Editar ou desativar usuário",
+        "operationId": "editar_usuario_usuarios__usuario_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Usuario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsuarioUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios/{usuario_id}/redefinir-senha": {
+      "post": {
+        "tags": [
+          "usuários"
+        ],
+        "summary": "Redefinir a senha de um usuário",
+        "operationId": "redefinir_senha_usuarios__usuario_id__redefinir_senha_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Usuario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenhaReset"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades": {
+      "get": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Unidades de medida aceitas",
+        "operationId": "listar_unidades_unidades_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/resumo": {
+      "get": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Resumo do estoque (totais e críticos)",
+        "operationId": "resumo_resumo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/materiais": {
+      "post": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Cadastrar material",
+        "operationId": "criar_material_materiais_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Listar materiais",
+        "operationId": "listar_materiais_materiais_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texto no nome do material",
+              "title": "Busca"
+            },
+            "description": "texto no nome do material"
+          },
+          {
+            "name": "somente_criticos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Somente Criticos"
+            }
+          },
+          {
+            "name": "categoria_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "só os materiais desta categoria (0 = sem categoria)",
+              "title": "Categoria Id"
+            },
+            "description": "só os materiais desta categoria (0 = sem categoria)"
+          },
+          {
+            "name": "incluir_inativos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "só o gestor: inclui os desativados",
+              "default": false,
+              "title": "Incluir Inativos"
+            },
+            "description": "só o gestor: inclui os desativados"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialOut"
+                  },
+                  "title": "Response Listar Materiais Materiais Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/materiais/{material_id}": {
+      "put": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Editar material",
+        "description": "Edita dados do material. Trava a linha (FOR UPDATE) como os workers, para o ajuste não se\nperder se uma requisição do mesmo material estiver sendo processada. Se a quantidade mudar,\na diferença vira uma movimentação de AJUSTE (prefira /movimentacoes/entrada e /ajuste, que pedem o motivo).",
+        "operationId": "editar_material_materiais__material_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Desativar material (exclusão lógica)",
+        "description": "Desativa o material (exclusão lógica): some das listagens e não aceita pedidos nem entradas; o histórico permanece.",
+        "operationId": "desativar_material_materiais__material_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "materiais"
+        ],
+        "summary": "Desativar ou reativar material",
+        "description": "Reativa (`{\"ativo\": true}`) um material desativado, em vez de recriá-lo. `{\"ativo\": false}` equivale ao DELETE.",
+        "operationId": "alterar_situacao_material_materiais__material_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtivoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/obras/{obra_id}": {
+      "delete": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Desativar obra (exclusão lógica)",
+        "description": "Desativa a obra (exclusão lógica): some das listagens e não aceita novos pedidos; o histórico permanece.",
+        "operationId": "desativar_obra_obras__obra_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Desativar ou reativar obra",
+        "description": "Reativa (`{\"ativo\": true}`) uma obra desativada, em vez de recriá-la.",
+        "operationId": "alterar_situacao_obra_obras__obra_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtivoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObraOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/obras/{obra_id}/andamento": {
+      "patch": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Atualizar o andamento da obra",
+        "description": "Atualiza progresso (0-100) e descrição. progresso=100 ou finalizada=true encerra a obra;\ndiminuir o progresso de uma obra finalizada a reabre.",
+        "operationId": "atualizar_andamento_obras__obra_id__andamento_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndamentoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObraOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/obras": {
+      "post": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Cadastrar obra",
+        "operationId": "criar_obra_obras_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObraCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObraOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Listar obras",
+        "description": "Gestor/almoxarife veem todas as ativas; engenheiro vê apenas a própria obra.",
+        "operationId": "listar_obras_obras_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texto no nome ou na cidade",
+              "title": "Busca"
+            },
+            "description": "texto no nome ou na cidade"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StatusObra"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "incluir_inativos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "só o gestor: inclui as desativadas",
+              "default": false,
+              "title": "Incluir Inativos"
+            },
+            "description": "só o gestor: inclui as desativadas"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObraOut"
+                  },
+                  "title": "Response Listar Obras Obras Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requisicoes": {
+      "post": {
+        "tags": [
+          "pedidos"
+        ],
+        "summary": "Pedir um material (uma requisição)",
+        "description": "Cria a requisição com status PENDENTE e a coloca na fila.\nA resposta 202 (Accepted) reflete que o processamento é assíncrono:\no cliente deve consultar GET /requisicoes/{id} para saber o resultado.",
+        "operationId": "criar_requisicao_requisicoes_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisicaoCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisicaoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pedidos"
+        ],
+        "summary": "Listar requisições",
+        "description": "Gestor/almoxarife veem todas; engenheiro vê apenas as da sua obra. Aceita filtros e busca.",
+        "operationId": "listar_requisicoes_requisicoes_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StatusRequisicao"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texto no nome da obra, do material ou no worker",
+              "title": "Busca"
+            },
+            "description": "texto no nome da obra, do material ou no worker"
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequisicaoOut"
+                  },
+                  "title": "Response Listar Requisicoes Requisicoes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos": {
+      "post": {
+        "tags": [
+          "pedidos"
+        ],
+        "summary": "Pedir vários materiais de uma vez",
+        "description": "Uma requisição com vários materiais: gera 1 Requisicao por item, todas com o mesmo pedido_id.",
+        "operationId": "criar_pedido_pedidos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RequisicaoOut"
+                  },
+                  "type": "array",
+                  "title": "Response Criar Pedido Pedidos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/requisicoes/{requisicao_id}": {
+      "get": {
+        "tags": [
+          "pedidos"
+        ],
+        "summary": "Consultar o status de uma requisição",
+        "operationId": "status_requisicao_requisicoes__requisicao_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requisicao_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Requisicao Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisicaoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/resumo": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Indicadores simples do dashboard",
+        "description": "Números do painel inicial. Para engenheiro, obras e requisições são só as da sua obra.",
+        "operationId": "dashboard_resumo_dashboard_resumo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/movimentacoes": {
+      "get": {
+        "tags": [
+          "estoque"
+        ],
+        "summary": "Histórico de movimentações (livro-razão)",
+        "operationId": "listar_movimentacoes_movimentacoes_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TipoMovimentacao"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texto no nome do material ou na observação",
+              "title": "Busca"
+            },
+            "description": "texto no nome do material ou na observação"
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovimentacoesPagina"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimentacoes/entrada": {
+      "post": {
+        "tags": [
+          "estoque"
+        ],
+        "summary": "Registrar entrada de material",
+        "description": "Recebimento/compra: soma ao estoque e registra a movimentação (mesma transação).",
+        "operationId": "registrar_entrada_movimentacoes_entrada_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntradaCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/movimentacoes/ajuste": {
+      "post": {
+        "tags": [
+          "estoque"
+        ],
+        "summary": "Registrar ajuste de estoque",
+        "description": "Ajuste de inventário (quantidade com sinal). Nunca deixa o estoque negativo.",
+        "operationId": "registrar_ajuste_movimentacoes_ajuste_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AjusteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/movimentacoes/devolucao": {
+      "post": {
+        "tags": [
+          "estoque"
+        ],
+        "summary": "Registrar devolução de uma obra",
+        "description": "Devolução de material por uma obra (RF15/RN10): AUMENTA o saldo. Não pode devolver mais do que foi atendido\npara a obra e o material, descontadas as devoluções já feitas. Tudo na mesma transação, com o lock do material\n(as devoluções do mesmo material se serializam, então o limite não é furado por duas ao mesmo tempo).",
+        "operationId": "registrar_devolucao_movimentacoes_devolucao_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevolucaoCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "tags": [
+          "auditoria"
+        ],
+        "summary": "Consultar a auditoria",
+        "operationId": "listar_auditoria_auditoria_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Usuario Id"
+            }
+          },
+          {
+            "name": "acao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acao"
+            }
+          },
+          {
+            "name": "entidade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entidade"
+            }
+          },
+          {
+            "name": "entidade_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "histórico de um registro específico",
+              "title": "Entidade Id"
+            },
+            "description": "histórico de um registro específico"
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditoriaPagina"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auditoria/acoes": {
+      "get": {
+        "tags": [
+          "auditoria"
+        ],
+        "summary": "Ações já registradas na auditoria",
+        "description": "Ações já registradas (para o filtro da tela).",
+        "operationId": "listar_acoes_auditadas_auditoria_acoes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Acoes Auditadas Auditoria Acoes Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/diagnostico/deficit": {
+      "get": {
+        "tags": [
+          "diagnóstico"
+        ],
+        "summary": "Diagnóstico do déficit atual",
+        "description": "Simula a distribuição do estoque atual entre a demanda aberta (pendente + em processamento),\nna mesma ordem de prioridade da fila. Não grava nada.",
+        "operationId": "diagnostico_deficit_diagnostico_deficit_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagnostico/simular": {
+      "post": {
+        "tags": [
+          "diagnóstico"
+        ],
+        "summary": "Simular «e se…?» com outro estoque",
+        "description": "\"E se a obra X pedir N?\": junta requisições hipotéticas à demanda aberta e simula. Não grava nada.",
+        "operationId": "simular_diagnostico_simular_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulacaoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/relatorios/consumo": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Relatório de consumo por material",
+        "description": "Consumo (quantidade atendida menos as devoluções) por obra e material no período. Padrão: pedidos aprovados ou parciais.",
+        "operationId": "relatorio_consumo_relatorios_consumo_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "obra_material",
+                "material",
+                "obra"
+              ],
+              "type": "string",
+              "default": "obra_material",
+              "title": "Agrupar"
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StatusRequisicao"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "categoria_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "só materiais desta categoria (0 = sem categoria)",
+              "title": "Categoria Id"
+            },
+            "description": "só materiais desta categoria (0 = sem categoria)"
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "quantidade",
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/requisicoes-por-periodo": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Requisições por período",
+        "description": "Série temporal de requisições por status (por dia ou por semana).",
+        "operationId": "relatorio_por_periodo_relatorios_requisicoes_por_periodo_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dia",
+                "semana"
+              ],
+              "type": "string",
+              "default": "dia",
+              "title": "Agrupar"
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 31,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/estoque-critico": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Materiais em estoque crítico",
+        "description": "Materiais no nível crítico ou abaixo, com quanto falta para atingir o crítico.",
+        "operationId": "relatorio_estoque_critico_relatorios_estoque_critico_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busca"
+            }
+          },
+          {
+            "name": "categoria_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "só esta categoria (0 = sem categoria)",
+              "title": "Categoria Id"
+            },
+            "description": "só esta categoria (0 = sem categoria)"
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "percentual",
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/taxa-atendimento": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Taxa de atendimento dos pedidos",
+        "description": "% de pedidos aprovados/parciais/negados e déficit acumulado por material (só pedidos já resolvidos).",
+        "operationId": "relatorio_taxa_atendimento_relatorios_taxa_atendimento_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "deficit",
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/desempenho": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Desempenho do processamento",
+        "description": "Espera na fila (processado_em - criado_em) e requisições processadas por worker.",
+        "operationId": "relatorio_desempenho_relatorios_desempenho_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "processadas",
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/relatorios/movimentacoes": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Relatório de movimentações",
+        "description": "Livro-razão consolidado por material no período: entradas, saídas, devoluções e ajustes (RF20).",
+        "operationId": "relatorio_movimentacoes_relatorios_movimentacoes_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "material_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material Id"
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Busca"
+            }
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "movimentacoes",
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "tamanho",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Tamanho"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TabelaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/completo": {
+      "get": {
+        "tags": [
+          "relatórios"
+        ],
+        "summary": "Dashboard completo (indicadores e gráficos)",
+        "description": "Tudo o que a tela inicial precisa em uma chamada. Engenheiro: só a própria obra.",
+        "operationId": "dashboard_completo_dashboard_completo_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "periodo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "7",
+                "30",
+                "todos"
+              ],
+              "type": "string",
+              "default": "30",
+              "title": "Periodo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/busca": {
+      "get": {
+        "tags": [
+          "busca"
+        ],
+        "summary": "Busca global",
+        "operationId": "busca_global_busca_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "texto a procurar (mínimo de 2 caracteres)",
+              "title": "Q"
+            },
+            "description": "texto a procurar (mínimo de 2 caracteres)"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "máximo de resultados por grupo",
+              "default": 8,
+              "title": "Limite"
+            },
+            "description": "máximo de resultados por grupo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categorias": {
+      "get": {
+        "tags": [
+          "categorias"
+        ],
+        "summary": "Listar categorias",
+        "description": "Categorias com a quantidade de materiais ativos em cada uma.",
+        "operationId": "listar_categorias_categorias_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Categorias Categorias Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "categorias"
+        ],
+        "summary": "Criar categoria",
+        "operationId": "criar_categoria_categorias_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoriaCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/categorias/{categoria_id}": {
+      "put": {
+        "tags": [
+          "categorias"
+        ],
+        "summary": "Renomear categoria",
+        "operationId": "renomear_categoria_categorias__categoria_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "categoria_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Categoria Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoriaCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "categorias"
+        ],
+        "summary": "Remover categoria",
+        "operationId": "remover_categoria_categorias__categoria_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "categoria_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Categoria Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Verificar se a API está no ar",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AjusteCreate": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Observacao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "quantidade",
+          "observacao"
+        ],
+        "title": "AjusteCreate"
+      },
+      "AndamentoUpdate": {
+        "properties": {
+          "progresso": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progresso"
+          },
+          "descricao_andamento": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao Andamento"
+          },
+          "finalizada": {
+            "type": "boolean",
+            "title": "Finalizada",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "progresso"
+        ],
+        "title": "AndamentoUpdate"
+      },
+      "AtivoUpdate": {
+        "properties": {
+          "ativo": {
+            "type": "boolean",
+            "title": "Ativo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ativo"
+        ],
+        "title": "AtivoUpdate",
+        "description": "Reativa (ou desativa) um material/obra, preservando todo o histórico."
+      },
+      "AuditoriaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "usuario_nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Nome"
+          },
+          "acao": {
+            "type": "string",
+            "title": "Acao"
+          },
+          "entidade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entidade"
+          },
+          "entidade_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entidade Id"
+          },
+          "detalhes": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalhes"
+          },
+          "criado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Criado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "usuario_id",
+          "usuario_nome",
+          "acao",
+          "entidade",
+          "entidade_id",
+          "detalhes",
+          "criado_em"
+        ],
+        "title": "AuditoriaOut"
+      },
+      "AuditoriaPagina": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pagina": {
+            "type": "integer",
+            "title": "Pagina"
+          },
+          "tamanho": {
+            "type": "integer",
+            "title": "Tamanho"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/AuditoriaOut"
+            },
+            "type": "array",
+            "title": "Itens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "pagina",
+          "tamanho",
+          "itens"
+        ],
+        "title": "AuditoriaPagina"
+      },
+      "Body_login_auth_login_post": {
+        "properties": {
+          "grant_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "password"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grant Type"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "default": ""
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Body_login_auth_login_post"
+      },
+      "CategoriaCreate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "CategoriaCreate"
+      },
+      "CategoriaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "materiais": {
+            "type": "integer",
+            "title": "Materiais",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "CategoriaOut"
+      },
+      "ColunaOut": {
+        "properties": {
+          "chave": {
+            "type": "string",
+            "title": "Chave"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "default": "texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chave",
+          "titulo"
+        ],
+        "title": "ColunaOut"
+      },
+      "DashboardOut": {
+        "properties": {
+          "total_materiais": {
+            "type": "integer",
+            "title": "Total Materiais"
+          },
+          "materiais_criticos": {
+            "type": "integer",
+            "title": "Materiais Criticos"
+          },
+          "lista_criticos": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialOut"
+            },
+            "type": "array",
+            "title": "Lista Criticos"
+          },
+          "total_obras": {
+            "type": "integer",
+            "title": "Total Obras"
+          },
+          "total_requisicoes": {
+            "type": "integer",
+            "title": "Total Requisicoes"
+          },
+          "por_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Por Status"
+          },
+          "fila_pendente": {
+            "type": "integer",
+            "title": "Fila Pendente"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_materiais",
+          "materiais_criticos",
+          "lista_criticos",
+          "total_obras",
+          "total_requisicoes",
+          "por_status",
+          "fila_pendente"
+        ],
+        "title": "DashboardOut"
+      },
+      "DeficitHistorico": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "requisicoes_parciais": {
+            "type": "integer",
+            "title": "Requisicoes Parciais"
+          },
+          "requisicoes_negadas": {
+            "type": "integer",
+            "title": "Requisicoes Negadas"
+          },
+          "deficit_acumulado": {
+            "type": "number",
+            "title": "Deficit Acumulado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "nome",
+          "unidade",
+          "requisicoes_parciais",
+          "requisicoes_negadas",
+          "deficit_acumulado"
+        ],
+        "title": "DeficitHistorico"
+      },
+      "DevolucaoCreate": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade"
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Observacao"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          },
+          "requisicao_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requisicao Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "quantidade",
+          "observacao"
+        ],
+        "title": "DevolucaoCreate"
+      },
+      "DiagnosticoOut": {
+        "properties": {
+          "gerado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Gerado Em"
+          },
+          "simulacao_hipotetica": {
+            "type": "boolean",
+            "title": "Simulacao Hipotetica"
+          },
+          "materiais": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialDiagnostico"
+            },
+            "type": "array",
+            "title": "Materiais"
+          },
+          "deficit_historico": {
+            "items": {
+              "$ref": "#/components/schemas/DeficitHistorico"
+            },
+            "type": "array",
+            "title": "Deficit Historico"
+          },
+          "erros": {
+            "items": {
+              "$ref": "#/components/schemas/RequisicaoComErro"
+            },
+            "type": "array",
+            "title": "Erros",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "gerado_em",
+          "simulacao_hipotetica",
+          "materiais",
+          "deficit_historico"
+        ],
+        "title": "DiagnosticoOut"
+      },
+      "EntradaCreate": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade"
+          },
+          "observacao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "quantidade"
+        ],
+        "title": "EntradaCreate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ItemHipotetico": {
+        "properties": {
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "material_id",
+          "quantidade"
+        ],
+        "title": "ItemHipotetico"
+      },
+      "ItemPedido": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade_solicitada": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade Solicitada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "quantidade_solicitada"
+        ],
+        "title": "ItemPedido"
+      },
+      "LinhaSimulacao": {
+        "properties": {
+          "ordem": {
+            "type": "integer",
+            "title": "Ordem"
+          },
+          "requisicao_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requisicao Id"
+          },
+          "hipotetica": {
+            "type": "boolean",
+            "title": "Hipotetica",
+            "default": false
+          },
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "obra_nome": {
+            "type": "string",
+            "title": "Obra Nome"
+          },
+          "obra_parada": {
+            "type": "boolean",
+            "title": "Obra Parada"
+          },
+          "nivel_prioridade": {
+            "type": "integer",
+            "title": "Nivel Prioridade"
+          },
+          "prazo_entrega": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prazo Entrega"
+          },
+          "criado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Criado Em"
+          },
+          "quantidade_pedida": {
+            "type": "number",
+            "title": "Quantidade Pedida"
+          },
+          "quantidade_atendida": {
+            "type": "number",
+            "title": "Quantidade Atendida"
+          },
+          "quantidade_pendente": {
+            "type": "number",
+            "title": "Quantidade Pendente"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "icone": {
+            "type": "string",
+            "title": "Icone"
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ordem",
+          "requisicao_id",
+          "obra_id",
+          "obra_nome",
+          "obra_parada",
+          "nivel_prioridade",
+          "prazo_entrega",
+          "criado_em",
+          "quantidade_pedida",
+          "quantidade_atendida",
+          "quantidade_pendente",
+          "status",
+          "icone",
+          "rotulo"
+        ],
+        "title": "LinhaSimulacao"
+      },
+      "MaterialCreate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nome"
+          },
+          "unidade": {
+            "$ref": "#/components/schemas/Unidade",
+            "default": "un"
+          },
+          "quantidade_estoque": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade Estoque"
+          },
+          "estoque_critico": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Estoque Critico",
+            "default": "0"
+          },
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "quantidade_estoque"
+        ],
+        "title": "MaterialCreate"
+      },
+      "MaterialDiagnostico": {
+        "properties": {
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "estoque_atual": {
+            "type": "number",
+            "title": "Estoque Atual"
+          },
+          "estoque_critico": {
+            "type": "number",
+            "title": "Estoque Critico"
+          },
+          "demanda_total": {
+            "type": "number",
+            "title": "Demanda Total"
+          },
+          "deficit": {
+            "type": "number",
+            "title": "Deficit"
+          },
+          "estoque_restante": {
+            "type": "number",
+            "title": "Estoque Restante"
+          },
+          "semaforo": {
+            "type": "string",
+            "title": "Semaforo"
+          },
+          "icone": {
+            "type": "string",
+            "title": "Icone"
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          },
+          "requisicoes": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaSimulacao"
+            },
+            "type": "array",
+            "title": "Requisicoes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material_id",
+          "nome",
+          "unidade",
+          "estoque_atual",
+          "estoque_critico",
+          "demanda_total",
+          "deficit",
+          "estoque_restante",
+          "semaforo",
+          "icone",
+          "mensagem",
+          "requisicoes"
+        ],
+        "title": "MaterialDiagnostico"
+      },
+      "MaterialOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "quantidade_estoque": {
+            "type": "number",
+            "title": "Quantidade Estoque"
+          },
+          "estoque_critico": {
+            "type": "number",
+            "title": "Estoque Critico"
+          },
+          "ativo": {
+            "type": "boolean",
+            "title": "Ativo",
+            "default": true
+          },
+          "desativado_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desativado Em"
+          },
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          },
+          "categoria_nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "unidade",
+          "quantidade_estoque",
+          "estoque_critico"
+        ],
+        "title": "MaterialOut"
+      },
+      "MovimentacaoOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "material_nome": {
+            "type": "string",
+            "title": "Material Nome"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "quantidade": {
+            "type": "number",
+            "title": "Quantidade"
+          },
+          "saldo_apos": {
+            "type": "number",
+            "title": "Saldo Apos"
+          },
+          "requisicao_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requisicao Id"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "usuario_nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Nome"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          },
+          "obra_nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Nome"
+          },
+          "observacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacao"
+          },
+          "criado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Criado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material_id",
+          "material_nome",
+          "unidade",
+          "tipo",
+          "quantidade",
+          "saldo_apos",
+          "requisicao_id",
+          "usuario_id",
+          "usuario_nome",
+          "observacao",
+          "criado_em"
+        ],
+        "title": "MovimentacaoOut"
+      },
+      "MovimentacoesPagina": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pagina": {
+            "type": "integer",
+            "title": "Pagina"
+          },
+          "tamanho": {
+            "type": "integer",
+            "title": "Tamanho"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/MovimentacaoOut"
+            },
+            "type": "array",
+            "title": "Itens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "pagina",
+          "tamanho",
+          "itens"
+        ],
+        "title": "MovimentacoesPagina"
+      },
+      "ObraCreate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nome"
+          },
+          "cidade": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Cidade"
+          },
+          "prazo_entrega": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prazo Entrega"
+          },
+          "parada_por_falta_material": {
+            "type": "boolean",
+            "title": "Parada Por Falta Material",
+            "default": false
+          },
+          "nivel_prioridade": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Nivel Prioridade",
+            "default": 5
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "responsavel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsavel"
+          },
+          "data_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Inicio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "cidade"
+        ],
+        "title": "ObraCreate"
+      },
+      "ObraOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "cidade": {
+            "type": "string",
+            "title": "Cidade"
+          },
+          "prazo_entrega": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prazo Entrega"
+          },
+          "parada_por_falta_material": {
+            "type": "boolean",
+            "title": "Parada Por Falta Material"
+          },
+          "nivel_prioridade": {
+            "type": "integer",
+            "title": "Nivel Prioridade"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "progresso": {
+            "type": "integer",
+            "title": "Progresso"
+          },
+          "descricao_andamento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao Andamento"
+          },
+          "finalizada_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalizada Em"
+          },
+          "ativo": {
+            "type": "boolean",
+            "title": "Ativo",
+            "default": true
+          },
+          "desativado_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desativado Em"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "responsavel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsavel"
+          },
+          "data_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Inicio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "cidade",
+          "prazo_entrega",
+          "parada_por_falta_material",
+          "nivel_prioridade",
+          "status",
+          "progresso",
+          "descricao_andamento",
+          "finalizada_em"
+        ],
+        "title": "ObraOut"
+      },
+      "PedidoCreate": {
+        "properties": {
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemPedido"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Itens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "itens"
+        ],
+        "title": "PedidoCreate"
+      },
+      "Perfil": {
+        "type": "string",
+        "enum": [
+          "gestor",
+          "almoxarife",
+          "engenheiro"
+        ],
+        "title": "Perfil"
+      },
+      "RequisicaoComErro": {
+        "properties": {
+          "requisicao_id": {
+            "type": "string",
+            "title": "Requisicao Id"
+          },
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "obra_nome": {
+            "type": "string",
+            "title": "Obra Nome"
+          },
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "material_nome": {
+            "type": "string",
+            "title": "Material Nome"
+          },
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "quantidade_solicitada": {
+            "type": "number",
+            "title": "Quantidade Solicitada"
+          },
+          "tentativas": {
+            "type": "integer",
+            "title": "Tentativas"
+          },
+          "max_tentativas": {
+            "type": "integer",
+            "title": "Max Tentativas"
+          },
+          "definitivo": {
+            "type": "boolean",
+            "title": "Definitivo"
+          },
+          "ultimo_erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Erro"
+          },
+          "proxima_tentativa_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxima Tentativa Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requisicao_id",
+          "obra_id",
+          "obra_nome",
+          "material_id",
+          "material_nome",
+          "unidade",
+          "quantidade_solicitada",
+          "tentativas",
+          "max_tentativas",
+          "definitivo",
+          "ultimo_erro",
+          "proxima_tentativa_em"
+        ],
+        "title": "RequisicaoComErro",
+        "description": "Requisição que falhou no processamento (ERRO). `definitivo`: esgotou as tentativas e não será mais reprocessada."
+      },
+      "RequisicaoCreate": {
+        "properties": {
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "quantidade_solicitada": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantidade Solicitada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "material_id",
+          "quantidade_solicitada"
+        ],
+        "title": "RequisicaoCreate"
+      },
+      "RequisicaoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "integer",
+            "title": "Obra Id"
+          },
+          "material_id": {
+            "type": "integer",
+            "title": "Material Id"
+          },
+          "pedido_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido Id"
+          },
+          "quantidade_solicitada": {
+            "type": "number",
+            "title": "Quantidade Solicitada"
+          },
+          "quantidade_atendida": {
+            "type": "number",
+            "title": "Quantidade Atendida"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusRequisicao"
+          },
+          "criado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Criado Em"
+          },
+          "processado_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processado Em"
+          },
+          "worker_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Id"
+          },
+          "solicitante_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitante Id"
+          },
+          "tentativas": {
+            "type": "integer",
+            "title": "Tentativas",
+            "default": 0
+          },
+          "ultimo_erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Erro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "material_id",
+          "quantidade_solicitada",
+          "quantidade_atendida",
+          "status",
+          "criado_em",
+          "processado_em",
+          "worker_id"
+        ],
+        "title": "RequisicaoOut"
+      },
+      "ResumoOut": {
+        "properties": {
+          "total_requisicoes": {
+            "type": "integer",
+            "title": "Total Requisicoes"
+          },
+          "por_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Por Status"
+          },
+          "materiais_criticos": {
+            "type": "integer",
+            "title": "Materiais Criticos"
+          },
+          "fila_pendente": {
+            "type": "integer",
+            "title": "Fila Pendente"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_requisicoes",
+          "por_status",
+          "materiais_criticos",
+          "fila_pendente"
+        ],
+        "title": "ResumoOut"
+      },
+      "SenhaReset": {
+        "properties": {
+          "nova_senha": {
+            "type": "string",
+            "minLength": 8,
+            "title": "Nova Senha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nova_senha"
+        ],
+        "title": "SenhaReset"
+      },
+      "SimulacaoIn": {
+        "properties": {
+          "requisicoes": {
+            "items": {
+              "$ref": "#/components/schemas/ItemHipotetico"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Requisicoes"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requisicoes"
+        ],
+        "title": "SimulacaoIn"
+      },
+      "StatusObra": {
+        "type": "string",
+        "enum": [
+          "em_andamento",
+          "finalizada"
+        ],
+        "title": "StatusObra"
+      },
+      "StatusRequisicao": {
+        "type": "string",
+        "enum": [
+          "pendente",
+          "em_processamento",
+          "aprovada",
+          "parcial",
+          "negada",
+          "erro"
+        ],
+        "title": "StatusRequisicao"
+      },
+      "TabelaOut": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "colunas": {
+            "items": {
+              "$ref": "#/components/schemas/ColunaOut"
+            },
+            "type": "array",
+            "title": "Colunas"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pagina": {
+            "type": "integer",
+            "title": "Pagina"
+          },
+          "tamanho": {
+            "type": "integer",
+            "title": "Tamanho"
+          },
+          "itens": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "resumo": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo",
+          "colunas",
+          "total",
+          "pagina",
+          "tamanho",
+          "itens"
+        ],
+        "title": "TabelaOut"
+      },
+      "TipoMovimentacao": {
+        "type": "string",
+        "enum": [
+          "entrada",
+          "saida",
+          "ajuste",
+          "devolucao"
+        ],
+        "title": "TipoMovimentacao"
+      },
+      "TokenOut": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "usuario"
+        ],
+        "title": "TokenOut"
+      },
+      "Unidade": {
+        "type": "string",
+        "enum": [
+          "m",
+          "un",
+          "cx",
+          "rolo",
+          "barra",
+          "pç",
+          "par",
+          "kg",
+          "L"
+        ],
+        "title": "Unidade",
+        "description": "Unidades de medida predefinidas (valor gravado = sigla)."
+      },
+      "UsuarioCreate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nome"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email"
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 8,
+            "title": "Senha"
+          },
+          "perfil": {
+            "$ref": "#/components/schemas/Perfil"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "email",
+          "senha",
+          "perfil"
+        ],
+        "title": "UsuarioCreate"
+      },
+      "UsuarioOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "perfil": {
+            "$ref": "#/components/schemas/Perfil"
+          },
+          "ativo": {
+            "type": "boolean",
+            "title": "Ativo"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          },
+          "criado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Criado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "email",
+          "perfil",
+          "ativo",
+          "obra_id",
+          "criado_em"
+        ],
+        "title": "UsuarioOut"
+      },
+      "UsuarioUpdate": {
+        "properties": {
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "perfil": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Perfil"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ativo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ativo"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          }
+        },
+        "type": "object",
+        "title": "UsuarioUpdate"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "OAuth2PasswordBearer": {
+        "type": "oauth2",
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "/auth/login"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "autenticação",
+      "description": "Login com e-mail e senha (JWT) e dados do usuário logado."
+    },
+    {
+      "name": "usuários",
+      "description": "Cadastro e manutenção de usuários. Só o gestor."
+    },
+    {
+      "name": "materiais",
+      "description": "Cadastro de materiais, unidades e resumo do estoque."
+    },
+    {
+      "name": "categorias",
+      "description": "Categorias de material (RF06)."
+    },
+    {
+      "name": "obras",
+      "description": "Cadastro de obras, andamento e situação (ativa ou desativada)."
+    },
+    {
+      "name": "pedidos",
+      "description": "Requisições de material, processadas pela fila de prioridade com lock no banco."
+    },
+    {
+      "name": "estoque",
+      "description": "Livro-razão: entradas, ajustes, devoluções e histórico de movimentações."
+    },
+    {
+      "name": "diagnóstico",
+      "description": "Simulação do déficit de estoque frente aos pedidos abertos."
+    },
+    {
+      "name": "relatórios",
+      "description": "Relatórios gerenciais (JSON ou CSV) e indicadores do dashboard."
+    },
+    {
+      "name": "busca",
+      "description": "Pesquisa global, restrita ao que o perfil pode ver."
+    },
+    {
+      "name": "auditoria",
+      "description": "Registro de quem fez o quê. Só o gestor."
+    },
+    {
+      "name": "sistema",
+      "description": "Verificação de saúde da API."
+    }
+  ]
+}

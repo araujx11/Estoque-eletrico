@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.database import init_models
+from app.core.docs_api import aplicar_documentacao
 from app.core.erros import registrar_tratadores
 from app.api.auth_routes import router as auth_router
 from app.api.busca_routes import router as busca_router
@@ -41,7 +42,7 @@ app = FastAPI(
         "concorrente via fila + pool de workers, e consistência garantida "
         "por lock pessimista no PostgreSQL."
     ),
-    version="0.2.0",
+    version="1.0.0-rc1",
     lifespan=lifespan,
 )
 
@@ -75,5 +76,7 @@ async def index():
 async def login_page():
     return FileResponse(FRONT_DIR / "login.html")
 
+
+aplicar_documentacao(app)      # grupos e resumos em português no Swagger (Sprint 10)
 
 app.mount("/static", StaticFiles(directory=FRONT_DIR), name="static")
