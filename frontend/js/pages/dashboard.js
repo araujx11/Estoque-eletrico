@@ -79,7 +79,8 @@ export async function montar(el, usuario) {
     grafico('gTop', 'bar', {
       labels: d.top_materiais.map(m => `${m.material} (${m.unidade})`),
       datasets: [{label: 'Quantidade atendida', data: d.top_materiais.map(m => m.quantidade), backgroundColor: cor('--pri')}],
-    }, {indexAxis: 'y', plugins: {legend: {display: false}}, scales: {x: {beginAtZero: true}}});
+    }, {indexAxis: 'y', plugins: {legend: {display: false}},
+        scales: {x: {beginAtZero: true}, y: {ticks: {callback(v) { const t = this.getLabelForValue(v); return t.length > 26 ? t.slice(0, 25) + '…' : t; }}}}});
 
     grafico('gObra', 'bar', {
       labels: d.consumo_por_obra.map(o => o.obra),

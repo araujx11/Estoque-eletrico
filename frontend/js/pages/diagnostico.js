@@ -61,7 +61,7 @@ export async function montar(el) {
           m.requisicoes.map(r => `<tr class="${r.hipotetica ? 'hipo' : ''}"><td>${r.ordem}</td>
             <td>${esc(r.obra_nome)}${r.obra_parada ? ' ⚠️' : ''}<div class="desc">prioridade ${r.nivel_prioridade}${r.prazo_entrega ? ' · prazo ' + new Date(r.prazo_entrega + 'Z').toLocaleDateString('pt-BR') : ''}</div></td>
             <td>${fmt(r.quantidade_pedida)} ${esc(m.unidade)}</td><td>${fmt(r.quantidade_atendida)} ${esc(m.unidade)}</td>
-            <td>${fmt(r.quantidade_pendente)} ${esc(m.unidade)}</td><td>${r.icone} ${esc(r.rotulo)}</td></tr>`).join('') + '</table></div>'
+            <td>${fmt(r.quantidade_pendente)} ${esc(m.unidade)}</td><td class="quebra">${r.icone} ${esc(r.rotulo)}</td></tr>`).join('') + '</table></div>'
           : '<div class="empty">Sem pedidos abertos para este material.</div>'}
       </section>`).join('') : '<div class="empty">Nenhum material para mostrar com este filtro.</div>';
 

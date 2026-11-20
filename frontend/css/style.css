@@ -58,6 +58,10 @@ button.sm.del{background:var(--errbg);color:var(--err)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
 th{color:var(--mut);font-weight:500;font-size:12px}
+/* células com texto longo ou vários botões podem quebrar linha (Sprint 10: antes eram cortadas) */
+td.quebra,td.acoes{white-space:normal}
+td.acoes{min-width:150px}
+td.acoes>*{margin:2px 4px 2px 0}
 tr.critico td{background:var(--errbg)}
 tr.inativo td{opacity:.55}
 .empty{color:var(--mut);padding:8px 0}

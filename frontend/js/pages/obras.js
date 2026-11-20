@@ -50,7 +50,7 @@ export async function montar(el, usuario) {
           ${o.descricao_andamento ? `<div class="desc">${esc(o.descricao_andamento)}</div>` : ''}</td>
         <td>${o.nivel_prioridade}</td><td>${dataHora(o.prazo_entrega)}</td>
         <td>${o.parada_por_falta_material ? '⚠️ sim' : 'não'}</td>
-        <td>${gestor ? (o.ativo === false ? `<button class="sm" data-reativar="${o.id}">Reativar</button>`
+        <td class="acoes">${gestor ? (o.ativo === false ? `<button class="sm" data-reativar="${o.id}">Reativar</button>`
           : `<a class="btnlink" href="#/requisicoes?obra=${o.id}">Requisições</a>
           <button class="sm" data-and="${o.id}">Andamento</button>
           <button class="sm del" data-rm="${o.id}">Desativar</button>`) : ''}</td></tr>`).join('')
