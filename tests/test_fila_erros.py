@@ -353,3 +353,24 @@ async def test_varios_erros_transitorios_nenhuma_saida_duplicada(SessionTeste, m
     async with SessionTeste() as db:
         n = (await db.execute(select(func.count()).select_from(MovimentacaoEstoque))).scalar_one()
     assert n == 40
+
+
+async def test_achado4_pendente_que_nao_entrou_na_fila_e_retomado_pela_rotina(SessionTeste):
+    """Achado 4: se o processo cair entre o commit do pedido e a entrada na fila, a requisição fica PENDENTE sem dono.
+    A rotina periódica (`reprocessar_erros_loop`, a cada ERRO_REPROCESSAR_INTERVALO_S = 30 s) também reivindica PENDENTE,
+    então o pedido é retomado sem precisar reiniciar a API."""
+    mid = await criar_material(SessionTeste, estoque=100)
+    oid = await criar_obra(SessionTeste)
+    (rid,) = await criar_requisicoes(SessionTeste, oid, mid, [25])   # gravada, mas nunca posta em fila nenhuma
+    fila = FilaRequisicoes()
+    assert fila.tamanho() == 0
+    assert await reprocessar_erros(fila, SessionTeste, "B") == 1      # uma passada da rotina periódica
+    assert (await _requisicao(SessionTeste, rid)).reivindicada_por == "B"
+    workers = _iniciar_workers(fila, 1)
+    try:
+        async def aprovada():
+            return (await _requisicao(SessionTeste, rid)).status == S.APROVADA
+        await _esperar(aprovada)
+        assert await estoque_de(SessionTeste, mid) == 75
+    finally:
+        await _parar(*workers)
