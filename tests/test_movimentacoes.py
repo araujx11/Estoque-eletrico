@@ -2,9 +2,8 @@
 import random
 
 import pytest
-from sqlalchemy import func, select
 
-from app.models import MovimentacaoEstoque, StatusRequisicao as S, TipoMovimentacao as T
+from app.models import StatusRequisicao as S, TipoMovimentacao as T
 from tests.helpers import (
     criar_material, criar_obra, criar_requisicoes, estoque_de, movimentacoes_de, processar, requisicoes_de,
     rodar_concorrente,

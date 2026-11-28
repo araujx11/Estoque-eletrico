@@ -1,5 +1,5 @@
 """Sprint 08: revisão das regras de negócio (RN24 a RN28) e os itens de escopo concluídos (categorias, dados da obra)."""
-from tests.helpers import criar_requisicao, processar
+from tests.helpers import criar_requisicao
 
 
 async def _material(client, headers, nome, unidade="m", estoque=0, critico=0, **extra):

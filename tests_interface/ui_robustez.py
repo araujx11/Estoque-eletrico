@@ -1,5 +1,5 @@
 """Testes de robustez da interface (Sprint 09): clique duplo, navegação rápida, nomes longos, sessão que expira no meio do uso."""
-import json, sys, time, os, httpx
+import json, sys, time, httpx
 from playwright.sync_api import sync_playwright
 SP = sys.argv[1]
 B = "http://127.0.0.1:8000"

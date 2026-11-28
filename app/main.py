@@ -46,8 +46,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# O frontend é servido pela própria API (mesma origem), então o CORS só importa para clientes em outro endereço.
+# Em produção, liste as origens permitidas em CORS_ORIGENS (separadas por vírgula); o padrão "*" é só para desenvolvimento.
+CORS_ORIGENS = [o.strip() for o in os.getenv("CORS_ORIGENS", "*").split(",") if o.strip()]
 app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+    CORSMiddleware, allow_origins=CORS_ORIGENS, allow_methods=["*"], allow_headers=["*"],
 )
 registrar_tratadores(app)      # mensagens de erro em português (422 e textos padrão do framework)
 

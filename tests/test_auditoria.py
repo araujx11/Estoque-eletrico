@@ -2,7 +2,7 @@
 import json
 
 from app.services.auditoria_service import _limpar
-from tests.helpers import criar_material, criar_obra, criar_requisicoes
+from tests.helpers import criar_material, criar_obra
 
 
 async def _log(client, headers, **filtros):

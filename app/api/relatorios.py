@@ -5,7 +5,7 @@ Todos os totais são calculados no banco (GROUP BY / SUM / COUNT / percentile_co
 formata. O período filtra pela data de CRIAÇÃO do pedido (criado_em). Engenheiro enxerga apenas a
 própria obra; o relatório de desempenho do processamento é restrito a gestor/almoxarife.
 """
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -31,6 +31,10 @@ LIMITE_CSV = 50_000
 
 
 # ---------------------------------------------------------------- utilidades
+def cont(status: S):
+    """COUNT(*) FILTER (WHERE status = ...): quantos pedidos do grupo estão no status dado."""
+    return func.count().filter(Requisicao.status == status)
+
 
 def _escopo_obra(usuario: Usuario, obra_id: int | None) -> int | None:
     """Engenheiro: sempre a própria obra (403 se pedir outra). Demais perfis: o filtro informado."""
@@ -171,7 +175,6 @@ async def relatorio_consumo(
 
 def _serie(de, ate, obra_id, material_id, agrupar: str):
     periodo = func.date_trunc("day" if agrupar == "dia" else "week", coluna_local(Requisicao.criado_em))
-    cont = lambda st: func.count().filter(Requisicao.status == st)  # noqa: E731
     q = select(periodo.label("periodo"), func.count().label("total"),
                *[cont(st).label(st.value) for st in S]).group_by(periodo)
     return _filtrar(q, de, ate, obra_id, material_id), periodo
@@ -254,7 +257,6 @@ async def relatorio_taxa_atendimento(
 ):
     """% de pedidos aprovados/parciais/negados e déficit acumulado por material (só pedidos já resolvidos)."""
     obra_id = _escopo_obra(usuario, obra_id)
-    cont = lambda st: func.count().filter(Requisicao.status == st)  # noqa: E731
     sol = func.sum(Requisicao.quantidade_solicitada)
     ate_q = func.sum(Requisicao.quantidade_atendida)
     deficit = sol - ate_q
@@ -386,7 +388,6 @@ async def dashboard_completo(
     obra_id = _escopo_obra(usuario, None)
     hoje = hoje_local()   # os horários ficam em UTC; o «dia» do usuário é o do fuso do negócio (achado 9)
     de = hoje - timedelta(days=int(periodo) - 1) if periodo != "todos" else None
-    cont = lambda st: func.count().filter(Requisicao.status == st)  # noqa: E731
 
     total_mat = (await db.execute(select(func.count()).select_from(Material).where(Material.ativo))).scalar_one()
     alerta = (await db.execute(select(func.count()).select_from(Material)

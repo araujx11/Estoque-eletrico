@@ -1,6 +1,6 @@
 """Movimentações de estoque (livro-razão) e auditoria."""
 import json
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from typing import Literal
 

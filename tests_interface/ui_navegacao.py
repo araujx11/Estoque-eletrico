@@ -121,7 +121,7 @@ with sync_playwright() as pw:
     for h in p.eval_on_selector_all('#pagina a[href^="#/"]', "els => els.map(e => e.getAttribute('href'))"):
         total += 1
         if h[2:].split("?")[0] not in ROTAS: quebrados.append(f"busca: {h}")
-    reg("NAV-LNK-01", "Links", f"Coletar todos os links internos das 10 telas (e dos resultados da Busca) e conferir se levam a uma rota que existe", f"{total} links, nenhum quebrado", f"{total} links; quebrados: {quebrados or 'nenhum'}", not quebrados)
+    reg("NAV-LNK-01", "Links", "Coletar todos os links internos das 10 telas (e dos resultados da Busca) e conferir se levam a uma rota que existe", f"{total} links, nenhum quebrado", f"{total} links; quebrados: {quebrados or 'nenhum'}", not quebrados)
 
     def segue(url, esperado_h1, nome):
         p.goto(B + "/"); p.goto(B + url); p.reload(); p.wait_for_selector("#menu a"); p.wait_for_timeout(1500)

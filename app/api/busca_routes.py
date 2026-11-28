@@ -4,7 +4,7 @@ Cada perfil só enxerga o que já poderia ver nas telas: o engenheiro, apenas a 
 (sem movimentações nem usuários); o almoxarife não pesquisa usuários; o gestor pesquisa tudo.
 """
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user

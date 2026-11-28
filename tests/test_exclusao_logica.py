@@ -1,7 +1,7 @@
 """Achado 11: exclusão lógica de materiais e obras. Desativar preserva o histórico; reativar volta ao normal."""
 from sqlalchemy import func, select
 
-from app.models import LogAuditoria, Material, MovimentacaoEstoque, Obra, Requisicao, StatusRequisicao as S
+from app.models import Material, MovimentacaoEstoque, Obra, Requisicao, StatusRequisicao as S
 from app.services.fila_service import FilaRequisicoes, reenfileirar_pendentes
 from tests.helpers import criar_obra, criar_requisicoes, processar
 

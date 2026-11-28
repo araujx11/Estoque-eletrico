@@ -11,7 +11,7 @@ from datetime import timedelta
 from decimal import Decimal as D
 
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 
 from app.models import LogAuditoria, MovimentacaoEstoque, Requisicao, StatusRequisicao as S
 from app.services import fila_service

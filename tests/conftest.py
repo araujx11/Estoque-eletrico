@@ -23,7 +23,6 @@ import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
-from sqlalchemy.pool import NullPool  # noqa: E402
 
 from app.core.database import Base, engine as app_engine  # noqa: E402
 from app.core.security import criar_token, hash_senha  # noqa: E402
