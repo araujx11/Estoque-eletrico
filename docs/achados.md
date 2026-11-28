@@ -364,3 +364,22 @@ Também ajustados os roteiros `tests_interface/ui_funcional.py`, que dependiam d
 | 10 | `PUT /materiais/{id}` aceita alterar `quantidade_estoque` (vira `AJUSTE` com motivo genérico) | recusar no `PUT` e exigir `/movimentacoes/ajuste` |
 | 17 | fila com vários processos: prioridade estrita só dentro de cada processo, reivindicação sem renovação | fila externa (junto com o 6) |
 | 13 | custo do livro-razão no throughput (informativo) | fundir débito e registro num só comando SQL |
+
+## Preparação para a entrega (Sprint 11) — revisão completa do código
+
+Revisão de `app/`, `frontend/`, `scripts/`, `tests/`, `tests_interface/` e `benchmarks/`: leitura dos módulos principais e análise estática
+com o `ruff` (regras de nomes não usados, erros prováveis e arquivos abertos sem `with`). O padrão `Depends(...)` em parâmetros, apontado pela
+regra B008, é o uso correto do FastAPI e não foi alterado.
+
+| Item | Situação encontrada | Ação |
+|---|---|---|
+| Imports sem uso | 15 imports não usados (6 em `app/api/`, 8 em `tests/`, 1 em `tests_interface/`) e uma f-string sem variáveis | removidos |
+| Código duplicado | o mesmo `lambda` de contagem por status repetido em 3 funções de `app/api/relatorios.py`, e a terceira cópia nem era usada | uma função `cont(status)` no módulo |
+| CORS | `allow_origins=["*"]` fixo no código | configurável por `CORS_ORIGENS` (padrão `*` só para desenvolvimento); documentado no `.env.example` e no Manual Técnico |
+| `.gitignore` | `.pytest_cache/`, `.coverage` e `htmlcov/` não estavam listados | incluídos |
+| Tratamento de erros | os três `except Exception` da fila registram o erro com `logger.exception` e marcam a requisição; mensagens ao usuário em português | sem alteração |
+| Dados sensíveis | `.env` fora do Git; senhas com bcrypt; a auditoria nunca grava senha; o padrão de `SECRET_KEY` gera aviso no log; nenhum segredo real no repositório | sem alteração |
+| Frontend | todo texto inserido no HTML passa por `esc()` (teste de XSS em `ui_navegacao.py`) | sem alteração |
+
+Resultado: `ruff` sem achados nas regras F (nomes) e **500 testes passando** depois da limpeza. Nenhuma regra de negócio foi alterada.
+As pendências da Sprint 10 (achados 4, 5, 6, 7, 10, 13 e 17) continuam abertas, com o mesmo plano.

@@ -3,7 +3,9 @@
 Sistema web de controle de estoque com **processamento concorrente de requisições**, feito para uma empresa
 fictícia de engenharia elétrica (E&S Engenharia e Consultoria) com várias obras simultâneas (Recife, Jaboatão, Olinda...).
 
-**Versão atual: 1.0.0-rc1 (Release Candidate, Sprint 10).** Projeto da disciplina Fábrica de Software, **Grupo 9**.
+**Versão atual: 1.0.0-rc1 (Release Candidate, revisada na Sprint 11 para a entrega).** Projeto da disciplina Fábrica de Software, **Grupo 9**.
+
+**Manuais:** [Manual do Usuário](docs/manual-do-usuario.md) (como usar cada tela, com capturas) · [Manual Técnico](docs/manual-tecnico.md) (arquitetura, instalação, configuração, API e manutenção).
 
 ## Objetivo da solução
 
@@ -48,6 +50,8 @@ Repositório: <https://github.com/araujx11/Estoque-eletrico>
 
 | Documento | Conteúdo |
 |---|---|
+| [`docs/manual-do-usuario.md`](docs/manual-do-usuario.md) | **manual do usuário**: acesso, perfis, telas, passo a passo dos fluxos, mensagens e situações comuns |
+| [`docs/manual-tecnico.md`](docs/manual-tecnico.md) | **manual técnico**: arquitetura, tecnologias, módulos, banco, instalação, variáveis, API, motor de processamento e manutenção |
 | [`docs/api.md`](docs/api.md) | **documentação da API**: 44 endpoints com perfis, parâmetros, corpos, respostas, códigos de erro e exemplos reais (contrato em [`docs/openapi.json`](docs/openapi.json); Swagger em `/docs`) |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | camadas, fluxo do pedido, **todos os endpoints com os perfis**, variáveis de ambiente, estrutura |
 | [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md) | diagrama gerado do código, relacionamentos, regras de integridade, migrações |
@@ -120,6 +124,7 @@ Edite o `.env` (ele está no `.gitignore`):
 | `SECRET_KEY` | chave que assina os JWT (gere uma: `python -c "import secrets; print(secrets.token_urlsafe(48))"`) | chave fixa de desenvolvimento |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | validade do token | `480` (8 h) |
 | `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | gestor criado na 1ª execução | `admin@estoque.local` / `admin12345` |
+| `CORS_ORIGENS` | origens aceitas pelo CORS, separadas por vírgula (o frontend da própria API não precisa) | `*` (só desenvolvimento) |
 
 ### 3. Instale as dependências
 ```powershell
@@ -380,3 +385,7 @@ docker-compose.yml               # sobe o Postgres local
 - **Correção:** `python -m scripts.seed_demo` quebrava no fim, no console do Windows (emoji em cp1252), depois de gravar os dados.
 - **Verificação final:** 500 testes automatizados, 72 casos de navegador (34 + 31 + 7) e sondagem de 139 entradas inválidas, todos sem falha.
 - **Pendências conhecidas** (tabela com o plano em `docs/achados.md`): achados 4, 5, 6, 7, 10, 13 e 17. São limitações da fila em memória e de prioridade com vários processos, mais uma fragilidade menor no `PUT /materiais`; nenhuma impede os fluxos principais.
+
+## Sprint 11: preparação para a entrega
+- **Manual do Usuário** ([`docs/manual-do-usuario.md`](docs/manual-do-usuario.md)) com 20 capturas do sistema em execução e **Manual Técnico** ([`docs/manual-tecnico.md`](docs/manual-tecnico.md)).
+- **Revisão completa do código** (registrada em [`docs/achados.md`](docs/achados.md)): imports e código duplicado removidos, CORS configurável (`CORS_ORIGENS`), `.gitignore` completado; 500 testes passando.
