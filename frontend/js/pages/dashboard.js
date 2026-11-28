@@ -35,7 +35,7 @@ export async function montar(el, usuario) {
   const semChart = typeof Chart === 'undefined';
   if (semChart) {
     el.querySelectorAll('.chart-box').forEach(b => b.innerHTML =
-      '<div class="sem-grafico">Gráficos indisponíveis: não foi possível carregar o Chart.js (CDN). Os números acima continuam válidos.</div>');
+      '<div class="sem-grafico">Gráficos indisponíveis: não foi possível carregar o Chart.js (/static/vendor). Os números acima continuam válidos.</div>');
   } else {
     Chart.defaults.color = cor('--mut');
     Chart.defaults.borderColor = cor('--bd');

@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("DEMO_URL", "http://127.0.0.1:8000")   # 127.0.0.1: no Windows, «localhost» pode demorar (IPv6)
 EMAIL = os.getenv("DEMO_EMAIL") or os.getenv("ADMIN_EMAIL", "admin@estoque.local")
 SENHA = os.getenv("DEMO_SENHA") or os.getenv("ADMIN_SENHA", "admin12345")
 
