@@ -90,17 +90,34 @@ async def test_material_criado_pela_api_gera_entrada_do_saldo_inicial(contas, Se
     assert m.usuario_id is not None
 
 
-async def test_edicao_de_quantidade_vira_ajuste(client, contas, SessionTeste):
+async def test_edicao_nao_altera_o_estoque(client, contas, SessionTeste):
+    """Achados 10 e 29: a edição não mexe no saldo; quantidade diferente da atual é recusada com orientação."""
     mid = contas["material"]["id"]
     r = await client.put(f"/materiais/{mid}", headers=contas["almox"], json={
         "nome": "Cabo 10mm2", "unidade": "m", "quantidade_estoque": 80, "estoque_critico": 10})
+    assert r.status_code == 409 and "Movimentações" in r.json()["detail"]
+    # sem o campo, ou com o saldo atual, edita normalmente e não cria movimentação
+    r = await client.put(f"/materiais/{mid}", headers=contas["almox"], json={"nome": "Cabo 10mm2", "unidade": "m", "estoque_critico": 15})
+    assert r.status_code == 200 and r.json()["quantidade_estoque"] == 100 and r.json()["estoque_critico"] == 15
+    r = await client.put(f"/materiais/{mid}", headers=contas["almox"], json={
+        "nome": "Cabo 10mm2", "unidade": "m", "quantidade_estoque": 100, "estoque_critico": 12})
     assert r.status_code == 200
-    movs = await movimentacoes_de(SessionTeste, mid)
-    assert [(m.tipo, m.quantidade, m.saldo_apos) for m in movs] == [(T.ENTRADA, 100, 100), (T.AJUSTE, -20, 80)]
-    # editar sem mexer na quantidade não cria movimentação
-    await client.put(f"/materiais/{mid}", headers=contas["almox"], json={
-        "nome": "Cabo 10mm2", "unidade": "m", "quantidade_estoque": 80, "estoque_critico": 15})
-    assert len(await movimentacoes_de(SessionTeste, mid)) == 2
+    assert len(await movimentacoes_de(SessionTeste, mid)) == 1          # só a entrada inicial
+
+
+async def test_edicao_durante_processamento_nao_devolve_o_estoque(client, contas, SessionTeste):
+    """Achado 29 (antes): a tela carregava 100, um pedido de 30 era aprovado e, ao salvar a edição do nível crítico, a tela
+    reenviava 100 e a API gerava um AJUSTE de +30, «devolvendo» o material já entregue."""
+    mid, oid = contas["material"]["id"], contas["obra_a"]["id"]
+    saldo_na_tela = (await client.get("/materiais", headers=contas["almox"])).json()[0]["quantidade_estoque"]
+    req = (await client.post("/requisicoes", headers=contas["gestor"], json={
+        "obra_id": oid, "material_id": mid, "quantidade_solicitada": 30})).json()
+    await processar(SessionTeste, req["id"])
+    r = await client.put(f"/materiais/{mid}", headers=contas["almox"], json={
+        "nome": "Cabo 10mm2", "unidade": "m", "quantidade_estoque": saldo_na_tela, "estoque_critico": 20})
+    assert r.status_code == 409                                         # antes: 200 e estoque de volta a 100
+    r = await client.put(f"/materiais/{mid}", headers=contas["almox"], json={"nome": "Cabo 10mm2", "unidade": "m", "estoque_critico": 20})
+    assert r.status_code == 200 and r.json()["quantidade_estoque"] == 70
 
 
 # ---------------------------------------------------------------- entrada

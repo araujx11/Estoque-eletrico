@@ -110,9 +110,11 @@ async def test_almoxarife_cadastra_edita_material_e_ve_tudo(client, almox, dados
         "nome": "Eletroduto", "unidade": "barra", "quantidade_estoque": 30, "estoque_critico": 5}))
     assert r.status_code == 200, r.text
     mid = r.json()["id"]
-    r = (await client.put(f"/materiais/{mid}", headers=almox, json={
-        "nome": "Eletroduto", "unidade": "barra", "quantidade_estoque": 80, "estoque_critico": 5}))
-    assert r.status_code == 200 and r.json()["quantidade_estoque"] == 80
+    r = (await client.put(f"/materiais/{mid}", headers=almox, json={"nome": "Eletroduto", "unidade": "barra", "estoque_critico": 8}))
+    assert r.status_code == 200 and r.json()["estoque_critico"] == 8
+    # o saldo muda por Movimentações (achado 29), que o almoxarife também pode usar
+    r = await client.post("/movimentacoes/ajuste", headers=almox, json={"material_id": mid, "quantidade": 50, "observacao": "contagem"})
+    assert r.status_code == 201 and r.json()["quantidade_estoque"] == 80
     assert len((await client.get("/obras", headers=almox)).json()) >= 2
     assert (await client.get("/requisicoes", headers=almox)).status_code == 200
     assert (await client.delete(f"/materiais/{mid}", headers=almox)).status_code == 403  # remoção: só gestor

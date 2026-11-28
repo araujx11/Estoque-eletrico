@@ -126,6 +126,7 @@ export async function montar(el, usuario, params = new URLSearchParams()) {
         try {
           const corpo = formJson(e.target);
           corpo.categoria_id = corpo.categoria_id ? Number(corpo.categoria_id) : null;
+          if (editando) delete corpo.quantidade_estoque;   // o saldo só muda por Movimentações (achado 29)
           if (editando) await apiJson(`/materiais/${editando.id}`, 'PUT', corpo);
           else await apiJson('/materiais', 'POST', corpo);
           toast(editando ? 'Material atualizado' : 'Material cadastrado', 'ok');

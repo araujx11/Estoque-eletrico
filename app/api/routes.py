@@ -12,7 +12,7 @@ from app.models import (
 )
 from app.schemas import (
     DashboardOut,
-    MaterialCreate, MaterialOut,
+    MaterialCreate, MaterialOut, MaterialUpdate,
     ObraCreate, ObraOut,
     AndamentoUpdate, AtivoUpdate, PedidoCreate, RequisicaoCreate, RequisicaoOut,
     ResumoOut, Unidade, UNIDADES_DESCRICAO,
@@ -121,12 +121,12 @@ async def _validar_categoria(db: AsyncSession, categoria_id: int | None) -> None
 
 @router.put("/materiais/{material_id}", response_model=MaterialOut)
 async def editar_material(
-    material_id: int, payload: MaterialCreate,
+    material_id: int, payload: MaterialUpdate,
     db: AsyncSession = Depends(get_db), usuario: Usuario = Depends(gestor_ou_almoxarife),
 ):
-    """Edita dados do material. Trava a linha (FOR UPDATE) como os workers, para o ajuste não se
-    perder se uma requisição do mesmo material estiver sendo processada. Se a quantidade mudar,
-    a diferença vira uma movimentação de AJUSTE (prefira /movimentacoes/entrada e /ajuste, que pedem o motivo)."""
+    """Edita nome, unidade, categoria e estoque crítico. O estoque NÃO muda por aqui (achados 10 e 29): use
+    /movimentacoes/entrada ou /movimentacoes/ajuste, que exigem o motivo. `quantidade_estoque` é opcional e, se
+    vier, precisa ser igual ao saldo atual (senão 409). Trava a linha (FOR UPDATE) como os workers."""
     material = (await db.execute(
         select(Material).where(Material.id == material_id).with_for_update()
     )).scalar_one_or_none()
@@ -134,6 +134,11 @@ async def editar_material(
         raise HTTPException(404, "Material não encontrado")
     if not material.ativo:
         raise HTTPException(409, "Material desativado não pode ser editado. Reative-o primeiro.")
+    if payload.quantidade_estoque is not None and payload.quantidade_estoque != material.quantidade_estoque:
+        # antes a diferença virava AJUSTE sem motivo; e a tela reenviava o saldo que tinha carregado, então um pedido
+        # processado durante a edição era «devolvido» ao estoque ao salvar (achado 29)
+        raise HTTPException(409, "O estoque não é alterado pela edição do material. Para mudar o saldo, registre uma entrada "
+                                 "ou um ajuste em Movimentações (o motivo fica registrado).")
     duplicado = (await db.execute(
         select(Material.id).where(func.lower(Material.nome) == payload.nome.lower(), Material.id != material_id)
     )).first()
@@ -149,18 +154,10 @@ async def editar_material(
                                      "Cadastre um material novo com a outra unidade.")
     antes = {"nome": material.nome, "unidade": material.unidade, "estoque": material.quantidade_estoque,
              "estoque_critico": material.estoque_critico}
-    delta = payload.quantidade_estoque - material.quantidade_estoque
     material.nome = payload.nome
     material.unidade = payload.unidade.value
     material.categoria_id = payload.categoria_id
-    material.quantidade_estoque = payload.quantidade_estoque
     material.estoque_critico = payload.estoque_critico
-    if delta != 0:
-        db.add(MovimentacaoEstoque(
-            material_id=material.id, tipo=TipoMovimentacao.AJUSTE, quantidade=delta,
-            saldo_apos=material.quantidade_estoque, usuario_id=usuario.id,
-            observacao="Ajuste feito pela edição do material",
-        ))
     auditoria_service.registrar(db, usuario.id, "material_editado", "material", material.id, {
         "antes": antes, "depois": {"nome": material.nome, "unidade": material.unidade,
                                    "estoque": material.quantidade_estoque, "estoque_critico": material.estoque_critico},

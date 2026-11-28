@@ -67,6 +67,21 @@ class MaterialCreate(BaseModel):
         return self
 
 
+class MaterialUpdate(MaterialCreate):
+    """Edição: o estoque NÃO muda por aqui (achado 10/29). `quantidade_estoque` é opcional e, se vier, precisa ser
+    igual ao saldo atual; entradas e ajustes vão por /movimentacoes, que exigem o motivo."""
+    quantidade_estoque: Decimal | None = Field(default=None, ge=0, **QtdIn)
+
+    @model_validator(mode="after")
+    def _unidade_inteira(self):
+        if self.unidade.value in UNIDADES_INTEIRAS:
+            for campo, rotulo in (("quantidade_estoque", "Quantidade em estoque"), ("estoque_critico", "Estoque crítico")):
+                valor = getattr(self, campo)
+                if valor is not None and not eh_inteira(valor):
+                    raise ValueError(mensagem_inteira(self.unidade.value, rotulo))
+        return self
+
+
 class MaterialOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

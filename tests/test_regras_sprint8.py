@@ -70,7 +70,7 @@ async def test_rn25_inteiros_e_unidades_fracionaveis_continuam_funcionando(clien
 async def test_rn25_editar_material_para_unidade_inteira_com_saldo_fracionado_e_recusado(client, contas):
     g = contas["gestor"]
     m = (await _material(client, g, "Fio", "m", estoque=0)).json()          # sem histórico: pode trocar a unidade
-    ok = await client.put(f"/materiais/{m['id']}", headers=g, json={"nome": "Fio", "unidade": "rolo", "quantidade_estoque": 3, "estoque_critico": 1})
+    ok = await client.put(f"/materiais/{m['id']}", headers=g, json={"nome": "Fio", "unidade": "rolo", "quantidade_estoque": 0, "estoque_critico": 1})
     assert ok.status_code == 200
     ruim = await client.put(f"/materiais/{m['id']}", headers=g, json={"nome": "Fio", "unidade": "rolo", "quantidade_estoque": 3.5, "estoque_critico": 1})
     assert ruim.status_code == 422
