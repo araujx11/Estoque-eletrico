@@ -19,7 +19,7 @@ Documento da Sprint 09. Reúne o plano, como executar, o que cada suíte cobre, 
 docker compose up -d
 .\venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-pytest                                   # 500 testes (~3 min)
+pytest                                   # 502 testes (~3 min)
 pytest -m "not stress"                   # sem o teste de estresse
 pip install coverage
 coverage run --concurrency=greenlet,thread --source=app -m pytest
@@ -38,7 +38,7 @@ python tests_interface/ui_robustez.py <pasta-de-saida>      # 7 casos: clique du
 python tests_interface/sondagem_api.py <arquivo.json>       # 139 casos de entrada inválida
 ```
 
-## Suítes automatizadas (500 testes)
+## Suítes automatizadas (502 testes)
 
 | Arquivo | Testes | Cobre |
 |---|---:|---|
@@ -53,13 +53,13 @@ python tests_interface/sondagem_api.py <arquivo.json>       # 139 casos de entra
 | `test_diagnostico.py` | 19 | diagnóstico de déficit e semáforo |
 | `test_docs_api.py` | 3 | documentação da API em dia: toda rota com resumo e `docs/api.md`/`openapi.json` iguais ao gerado (Sprint 10) |
 | `test_exclusao_logica.py` | 13 | desativar e reativar materiais e obras |
-| `test_fila_erros.py` | 12 | fila com vários processos e reprocessamento de erros |
+| `test_fila_erros.py` | 13 | fila com vários processos, reprocessamento de erros e retomada de pendentes (achado 4) |
 | `test_fila_prioridade.py` | 2 | ordem da fila |
 | `test_fuso.py` | 6 | dia do usuário no fuso do negócio (achado 9) |
 | `test_login_limite.py` | 12 | bloqueio por tentativas de login |
 | `test_matriz_permissoes.py` | 88 | política de acesso: toda rota × perfil × sem login |
 | `test_mensagens_erro.py` | 34 | mensagens em português, sem devolver o valor digitado |
-| `test_movimentacoes.py` | 20 | entradas, ajustes e histórico |
+| `test_movimentacoes.py` | 21 | entradas, ajustes, histórico e edição sem alterar o estoque (achado 29) |
 | `test_permissoes.py` | 36 | permissões por perfil e isolamento por obra |
 | `test_prioridade_concorrente.py` | 3 | prioridade com vários workers |
 | `test_prioridade_refator.py` | 2 | chave de prioridade |

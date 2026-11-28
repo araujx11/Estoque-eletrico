@@ -3,7 +3,7 @@
   "info": {
     "title": "ElectroStock - Controle de Estoque Paralelo",
     "description": "Motor de alocação de materiais para obras com processamento concorrente via fila + pool de workers, e consistência garantida por lock pessimista no PostgreSQL.",
-    "version": "1.0.0-rc1"
+    "version": "1.0.0"
   },
   "paths": {
     "/auth/login": {
@@ -456,7 +456,7 @@
           "materiais"
         ],
         "summary": "Editar material",
-        "description": "Edita dados do material. Trava a linha (FOR UPDATE) como os workers, para o ajuste não se\nperder se uma requisição do mesmo material estiver sendo processada. Se a quantidade mudar,\na diferença vira uma movimentação de AJUSTE (prefira /movimentacoes/entrada e /ajuste, que pedem o motivo).",
+        "description": "Edita nome, unidade, categoria e estoque crítico. O estoque NÃO muda por aqui (achados 10 e 29): use\n/movimentacoes/entrada ou /movimentacoes/ajuste, que exigem o motivo. `quantidade_estoque` é opcional e, se\nvier, precisa ser igual ao saldo atual (senão 409). Trava a linha (FOR UPDATE) como os workers.",
         "operationId": "editar_material_materiais__material_id__put",
         "security": [
           {
@@ -479,7 +479,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MaterialCreate"
+                "$ref": "#/components/schemas/MaterialUpdate"
               }
             }
           }
@@ -4032,6 +4032,65 @@
           "estoque_critico"
         ],
         "title": "MaterialOut"
+      },
+      "MaterialUpdate": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nome"
+          },
+          "unidade": {
+            "$ref": "#/components/schemas/Unidade",
+            "default": "un"
+          },
+          "quantidade_estoque": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantidade Estoque"
+          },
+          "estoque_critico": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Estoque Critico",
+            "default": "0"
+          },
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "MaterialUpdate",
+        "description": "Edição: o estoque NÃO muda por aqui (achado 10/29). `quantidade_estoque` é opcional e, se vier, precisa ser\nigual ao saldo atual; entradas e ajustes vão por /movimentacoes, que exigem o motivo."
       },
       "MovimentacaoOut": {
         "properties": {

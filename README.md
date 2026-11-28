@@ -3,9 +3,9 @@
 Sistema web de controle de estoque com **processamento concorrente de requisições**, feito para uma empresa
 fictícia de engenharia elétrica (E&S Engenharia e Consultoria) com várias obras simultâneas (Recife, Jaboatão, Olinda...).
 
-**Versão atual: 1.0.0-rc1 (Release Candidate, revisada na Sprint 11 para a entrega).** Projeto da disciplina Fábrica de Software, **Grupo 9**.
+**Versão atual: 1.0.0 (versão final, code freeze na Sprint 12; tag `v1.0.0`).** Projeto da disciplina Fábrica de Software, **Grupo 9**.
 
-**Manuais:** [Manual do Usuário](docs/manual-do-usuario.md) (como usar cada tela, com capturas) · [Manual Técnico](docs/manual-tecnico.md) (arquitetura, instalação, configuração, API e manutenção).
+**Manuais:** [Manual do Usuário](docs/manual-do-usuario.md) (como usar cada tela, com capturas) · [Manual Técnico](docs/manual-tecnico.md) (arquitetura, instalação, configuração, API e manutenção) · [Apresentação e vídeos](docs/apresentacao.md) (roteiro, falas e checklist).
 
 ## Objetivo da solução
 
@@ -25,8 +25,8 @@ foi movimentado**. O ElectroStock:
 | Backend | Python 3.13, FastAPI, Uvicorn, Pydantic 2 (API REST assíncrona) |
 | Banco de dados | PostgreSQL 16 (Docker), SQLAlchemy 2 assíncrono + asyncpg, **Alembic** (migrações) |
 | Segurança | JWT (PyJWT), senhas com bcrypt, limite de tentativas de login |
-| Frontend | HTML, CSS e JavaScript puros (módulos ES), Chart.js; servido pela própria API |
-| Testes | pytest + pytest-asyncio (500 testes, 96 % de cobertura), Playwright (roteiros de navegador) |
+| Frontend | HTML, CSS e JavaScript puros (módulos ES), Chart.js (servido localmente, funciona sem internet); servido pela própria API |
+| Testes | pytest + pytest-asyncio (502 testes, 96 % de cobertura), Playwright (roteiros de navegador) |
 | Infraestrutura | Docker Compose (PostgreSQL) |
 
 ## Requisitos para executar
@@ -236,7 +236,7 @@ docker compose up -d                       # o Postgres precisa estar no ar
 .\venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt        # pytest, pytest-asyncio, matplotlib
 
-pytest                                     # tudo: 500 testes (~2 min)
+pytest                                     # tudo: 502 testes (~3 min)
 pytest -m "not stress"                     # pula o teste de estresse (200 requisições simultâneas)
 pytest tests/test_senhas_fila.py tests/test_prioridade_concorrente.py tests/test_reprocessamento.py   # achados 14 e 1 (corrigidos)
 ```
@@ -349,7 +349,7 @@ frontend/                        # HTML+CSS+JS puros, servidos pela API (/, /log
 ├── css/style.css
 └── js/ api.js, app.js, login.js, pages/{dashboard,busca,diagnostico,materiais,movimentacoes,obras,requisicoes,relatorios,usuarios,auditoria}.js
 scripts/seed_demo.py             # dados fictícios de demonstração (idempotente, --reset)
-tests/                           # pytest no Postgres (500 testes): regras, concorrência, fila, API, permissões, validação, relatórios
+tests/                           # pytest no Postgres (502 testes): regras, concorrência, fila, API, permissões, validação, relatórios
 tests_interface/                 # roteiros de navegador (Playwright) e sondagem da API (ver docs/testes.md)
 benchmarks/                      # benchmark de concorrência + controle negativo + relatório
 devtools/dbutil.py               # cria/limpa os bancos descartáveis (_test, _bench)
@@ -389,3 +389,9 @@ docker-compose.yml               # sobe o Postgres local
 ## Sprint 11: preparação para a entrega
 - **Manual do Usuário** ([`docs/manual-do-usuario.md`](docs/manual-do-usuario.md)) com 20 capturas do sistema em execução e **Manual Técnico** ([`docs/manual-tecnico.md`](docs/manual-tecnico.md)).
 - **Revisão completa do código** (registrada em [`docs/achados.md`](docs/achados.md)): imports e código duplicado removidos, CORS configurável (`CORS_ORIGENS`), `.gitignore` completado; 500 testes passando.
+
+## Sprint 12: versão final 1.0.0 (code freeze)
+- **Versão 1.0.0**, marcada com a tag `v1.0.0`. Depois dela, só correções críticas.
+- **Bugs corrigidos:** editar um material enquanto um pedido dele era processado devolvia ao estoque o material já entregue (achado 29); a edição não muda mais o saldo (achado 10). Pedido fora da fila agora tem teste provando a retomada automática (achado 4). Gráficos sem internet (Chart.js local) e demonstração de concorrência mais rápida no Windows (achado 30).
+- **Ensaio técnico** completo a partir de um clone limpo e **plano da apresentação e dos vídeos** em [`docs/apresentacao.md`](docs/apresentacao.md).
+- 502 testes automatizados. Limitações de arquitetura que ficam (fila em memória com vários processos etc.) estão justificadas em [`docs/achados.md`](docs/achados.md).

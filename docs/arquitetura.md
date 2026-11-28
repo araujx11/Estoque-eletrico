@@ -105,7 +105,7 @@ app/
   api/                          routes, auth_routes, estoque_routes, categorias_routes, relatorios, busca_routes, diagnostico_routes
 alembic/versions/               migrações 0001 a 0008
 frontend/                       index.html, login.html, css/, js/ (api.js, app.js, pages/*.js)
-tests/                          pytest: 500 testes (ver docs/testes.md)
+tests/                          pytest: 502 testes (ver docs/testes.md)
 tests_interface/                roteiros de navegador (Playwright) e sondagem da API
 benchmarks/                     benchmark de concorrência e controle negativo
 scripts/seed_demo.py            dados fictícios de demonstração

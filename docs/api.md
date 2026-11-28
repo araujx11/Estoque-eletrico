@@ -1,6 +1,6 @@
 # API do ElectroStock
 
-Documento **gerado do código** por `python -m scripts.gerar_docs_api` (Sprint 10, versão 1.0.0-rc1). São **44 endpoints** REST em JSON. O contrato completo está em [`openapi.json`](openapi.json) e, com a API no ar, o Swagger interativo fica em `http://127.0.0.1:8000/docs` (ReDoc em `/redoc`).
+Documento **gerado do código** por `python -m scripts.gerar_docs_api` (Sprint 10, versão 1.0.0). São **44 endpoints** REST em JSON. O contrato completo está em [`openapi.json`](openapi.json) e, com a API no ar, o Swagger interativo fica em `http://127.0.0.1:8000/docs` (ReDoc em `/redoc`).
 
 A coluna **Perfis** vem da política de acesso testada em `tests/test_matriz_permissoes.py` (401 sem login, 403 sem permissão). O engenheiro só enxerga e opera dados da própria obra.
 
@@ -327,9 +327,9 @@ Respostas:
 
 **Editar material.** Perfis: gestor, almoxarife.
 
-Edita dados do material. Trava a linha (FOR UPDATE) como os workers, para o ajuste não se
-perder se uma requisição do mesmo material estiver sendo processada. Se a quantidade mudar,
-a diferença vira uma movimentação de AJUSTE (prefira /movimentacoes/entrada e /ajuste, que pedem o motivo).
+Edita nome, unidade, categoria e estoque crítico. O estoque NÃO muda por aqui (achados 10 e 29): use
+/movimentacoes/entrada ou /movimentacoes/ajuste, que exigem o motivo. `quantidade_estoque` é opcional e, se
+vier, precisa ser igual ao saldo atual (senão 409). Trava a linha (FOR UPDATE) como os workers.
 
 Parâmetros:
 
@@ -343,7 +343,7 @@ Corpo (JSON):
 |---|---|:-:|---|
 | `nome` | texto | sim | mín. 1 caracteres; máx. 120 caracteres |
 | `unidade` | uma de: `m`, `un`, `cx`, `rolo`, `barra`, `pç`, `par`, `kg`, `L` | não |  |
-| `quantidade_estoque` | número ou texto | sim | mín. 0.0 |
+| `quantidade_estoque` | número ou texto | não | mín. 0.0 |
 | `estoque_critico` | número ou texto | não | mín. 0.0 |
 | `categoria_id` | inteiro | não |  |
 

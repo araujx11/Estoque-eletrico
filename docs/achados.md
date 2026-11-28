@@ -383,3 +383,27 @@ regra B008, é o uso correto do FastAPI e não foi alterado.
 
 Resultado: `ruff` sem achados nas regras F (nomes) e **500 testes passando** depois da limpeza. Nenhuma regra de negócio foi alterada.
 As pendências da Sprint 10 (achados 4, 5, 6, 7, 10, 13 e 17) continuam abertas, com o mesmo plano.
+
+## Versão final 1.0.0 (Sprint 12) — achados 29 e 30, pendências fechadas e code freeze
+
+Revisão geral dos fluxos principais, validações, permissões, integração, persistência e do motor de processamento, seguida de um ensaio
+técnico completo a partir de um clone limpo do repositório (instalação, banco novo, demonstração e roteiros de navegador).
+
+| # | Achado (comportamento antes) | Severidade | Correção |
+|---|---|---|---|
+| 29 | A tela de edição de material reenviava o saldo que **tinha carregado**. Se um pedido do material fosse processado enquanto o almoxarife editava o nível crítico, salvar gerava um `AJUSTE` positivo e **devolvia ao estoque o material já entregue** (100 m carregados, 30 m aprovados, salvar → estoque de volta a 100 m) | **Alta** | a edição não altera mais o estoque: `quantidade_estoque` ficou opcional em `PUT /materiais/{id}` e, se vier diferente do saldo atual, é recusada (409) com orientação para usar Movimentações; a tela não envia mais o campo. `test_edicao_durante_processamento_nao_devolve_o_estoque` falha no código antigo e passa no novo |
+| 10 | `PUT /materiais/{id}` aceitava alterar `quantidade_estoque` (virava `AJUSTE` com motivo genérico) | Baixa | **corrigido** junto com o 29 |
+| 4 | Pedido gravado mas fora da fila se o processo caísse no intervalo | Baixa | **resolvido**: a rotina periódica (desde a Sprint 06) também reivindica `PENDENTE` sem dono, então o pedido é retomado em até 30 s sem reiniciar a API. Agora há teste: `test_achado4_pendente_que_nao_entrou_na_fila_e_retomado_pela_rotina` |
+| — | O dashboard carregava o Chart.js de CDN: sem internet (projetor, rede da faculdade) os gráficos sumiam | Média (para a apresentação) | Chart.js 4.4.1 servido pelo próprio sistema (`frontend/vendor/`) |
+| 30 | `demo_concorrencia.py` usava `localhost`, que no Windows pode demorar segundos por causa do IPv6 | Baixa | usa `127.0.0.1` (configurável por `DEMO_URL`) |
+
+**Limitações que ficam na versão final**, todas de arquitetura e nenhuma afeta os fluxos essenciais com um processo da API (a configuração da apresentação e do uso previsto):
+
+| # | Limitação | Por que não foi alterada no code freeze |
+|---|---|---|
+| 5 | `N_WORKERS` acima do pool de conexões (30) não traz ganho | é limite de configuração, documentado (manter ≤ 8); o benchmark mostra o pico em 4 a 8 workers |
+| 6 e 17 | fila em memória; com **vários processos** a prioridade só é estrita dentro de cada um | exige fila externa (Redis/RabbitMQ), mudança de arquitetura no motor crítico; a consistência do estoque continua garantida pelo lock em qualquer configuração |
+| 7 | a prioridade é calculada ao enfileirar; mudar a obra depois não reordena pedidos já na fila | os pedidos são processados em segundos, então a janela é pequena; reordenar o heap mexe na lógica de senhas por material, validada por testes de concorrência |
+| 13 | o livro-razão custa de 4 % a 13 % de throughput | é custo de auditoria, não defeito; otimização registrada para trabalho futuro |
+
+**Code freeze:** versão **1.0.0** (`app/main.py`, Swagger e `docs/openapi.json`), tag `v1.0.0` no repositório. Depois dela, só correções críticas.

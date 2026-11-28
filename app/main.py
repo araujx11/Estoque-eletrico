@@ -42,7 +42,7 @@ app = FastAPI(
         "concorrente via fila + pool de workers, e consistência garantida "
         "por lock pessimista no PostgreSQL."
     ),
-    version="1.0.0-rc1",
+    version="1.0.0",
     lifespan=lifespan,
 )
 

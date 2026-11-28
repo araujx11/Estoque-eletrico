@@ -1,6 +1,6 @@
 # Manual Técnico — ElectroStock
 
-Versão **1.0.0-rc1** · Sprint 11 · Grupo 9 (Fábrica de Software) · Repositório: <https://github.com/araujx11/Estoque-eletrico>
+Versão **1.0.0** (tag `v1.0.0`) · Sprint 12 · Grupo 9 (Fábrica de Software) · Repositório: <https://github.com/araujx11/Estoque-eletrico>
 
 Este manual é para quem vai instalar, executar, manter ou continuar o desenvolvimento do ElectroStock. Ele resume e aponta para os
 documentos detalhados da pasta `docs/`, que são a referência de cada assunto.
@@ -46,7 +46,7 @@ eles entram em uma **fila de prioridade** e são consumidos por **workers** conc
 | python-multipart | 0.0.12 | formulário de login (OAuth2) |
 | httpx | 0.27.2 | cliente HTTP (testes e `demo_concorrencia.py`) |
 | PostgreSQL | 16 (imagem `postgres:16-alpine`) | banco de dados |
-| Chart.js | carregado pelo frontend | gráficos do dashboard |
+| Chart.js | 4.4.1, em `frontend/vendor/` | gráficos do dashboard (sem depender de internet) |
 | pytest, pytest-asyncio | 8.3.3, 0.26.0 | testes automatizados (`requirements-dev.txt`) |
 | matplotlib | 3.11.2 | gráficos do benchmark |
 | Playwright (opcional) | — | roteiros de navegador em `tests_interface/` |
@@ -79,7 +79,7 @@ app/
 alembic/versions/         migrações 0001 a 0008
 frontend/                 index.html, login.html, css/style.css, js/api.js, js/app.js, js/pages/*.js
 scripts/                  seed_demo.py (dados de demonstração), gerar_docs_api.py (docs da API)
-tests/                    500 testes pytest
+tests/                    502 testes pytest
 tests_interface/          roteiros Playwright e sondagem da API
 benchmarks/               benchmark de concorrência e controle negativo (sem lock)
 devtools/dbutil.py        cria e limpa bancos descartáveis (só nomes *_test e *_bench)
@@ -142,8 +142,8 @@ Depois edite o `.env` (seção 8). **Não é preciso criar tabelas**: ao subir, 
 | Documentação interativa da API | `http://127.0.0.1:8000/docs` |
 | Verificar se está no ar | `GET http://127.0.0.1:8000/health` → `{"status":"ok","workers_ativos":3}` |
 | Carregar dados de demonstração | `python -m scripts.seed_demo` (senha dos usuários de demonstração: `demo12345`) |
-| Cenário de concorrência do enunciado | `python demo_concorrencia.py` (com a API no ar) |
-| Testes automatizados | `pytest` (500 testes, ~3 min; usa o banco `estoque_test`) |
+| Cenário de concorrência do enunciado | `python demo_concorrencia.py` (com a API no ar; outro endereço: `DEMO_URL`) |
+| Testes automatizados | `pytest` (502 testes, ~3 min; usa o banco `estoque_test`) |
 | Benchmark | `python -m benchmarks.bench_concorrencia --rapido` |
 | Versão do esquema / aplicar migrações | `python -m alembic current` / `python -m alembic upgrade head` |
 | Regenerar a documentação da API | `python -m scripts.gerar_docs_api` |

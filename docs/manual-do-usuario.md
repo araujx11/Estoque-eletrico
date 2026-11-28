@@ -1,6 +1,6 @@
 # Manual do Usuário — ElectroStock
 
-Versão do sistema: **1.0.0-rc1** · Sprint 11 · Grupo 9 (Fábrica de Software)
+Versão do sistema: **1.0.0** · Sprint 12 · Grupo 9 (Fábrica de Software)
 
 Este manual explica como usar o ElectroStock no dia a dia. Não é preciso conhecer programação: basta um navegador
 (Chrome, Edge ou Firefox) e o endereço do sistema que a equipe de TI informar (na instalação local, `http://127.0.0.1:8000/`).
@@ -97,7 +97,7 @@ usuários, mostrando só o que o seu perfil pode ver. O botão **Abrir** leva à
 Cadastro e consulta dos materiais. Cada linha mostra o estoque atual, o **nível crítico** (quantidade mínima desejada) e uma barra de nível.
 
 - **Filtros:** categoria, **Só críticos**, **Mostrar desativados** (gestor) e busca por nome.
-- **Editar:** carrega o material no formulário. A **unidade** não pode ser trocada depois que o material tem histórico.
+- **Editar:** carrega o material no formulário para mudar nome, categoria, unidade e nível crítico. O **estoque não muda pela edição** (o campo fica bloqueado): use **Movimentações**. A **unidade** não pode ser trocada depois que o material tem histórico.
 - **+ Entrada:** atalho para registrar uma entrada desse material.
 - **Desativar / Reativar** (gestor): o material sai das listas, mas o histórico é mantido. Nada é apagado.
 - **Categorias:** cartão à direita para criar, renomear e remover categorias (só é possível remover categoria sem materiais).
@@ -279,6 +279,7 @@ As mensagens do sistema são em português e dizem o que corrigir. As mais frequ
 | «Já existe um material com esse nome» | nomes de material são únicos (maiúsculas não contam) | use o material existente ou mude o nome |
 | «…ele está desativado. Reative-o em vez de criar outro.» | o material existe, mas foi desativado | gestor: **Mostrar desativados › Reativar** |
 | «A unidade não pode ser trocada: este material já tem N registro(s)…» | a unidade é fixa depois que há histórico | cadastre um material novo, se a unidade estiver errada |
+| «O estoque não é alterado pela edição do material…» | tentativa de mudar o saldo pela edição (por outro programa ou versão antiga da tela) | registre uma entrada ou um ajuste em **Movimentações** |
 | «Obra finalizada não aceita novas requisições» | a obra foi encerrada | escolha outra obra ou fale com o gestor |
 | «Material desativado não aceita novos pedidos» | o material foi retirado de uso | escolha outro material |
 | «Devolução acima do limite…» | devolvendo mais do que a obra recebeu | corrija a quantidade ou a obra de origem |
