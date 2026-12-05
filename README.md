@@ -107,6 +107,13 @@ que impede dois workers de debitarem o mesmo estoque ao mesmo tempo.
 
 ## Como rodar
 
+### Antes de começar: baixe o código
+```powershell
+git clone https://github.com/araujx11/Estoque-eletrico.git
+cd Estoque-eletrico
+```
+Todos os comandos abaixo são executados na pasta do projeto.
+
 ### 1. Suba o PostgreSQL
 ```powershell
 docker compose up -d
@@ -126,9 +133,10 @@ Edite o `.env` (ele está no `.gitignore`):
 | `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | gestor criado na 1ª execução | `admin@estoque.local` / `admin12345` |
 | `CORS_ORIGENS` | origens aceitas pelo CORS, separadas por vírgula (o frontend da própria API não precisa) | `*` (só desenvolvimento) |
 
-### 3. Instale as dependências
+### 3. Crie o ambiente virtual e instale as dependências
 ```powershell
-.\venv\Scripts\Activate.ps1
+python -m venv venv
+.\venv\Scripts\Activate.ps1                # Linux/macOS: source venv/bin/activate
 pip install -r requirements.txt
 ```
 
